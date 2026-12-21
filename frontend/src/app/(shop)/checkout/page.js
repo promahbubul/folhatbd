@@ -4,10 +4,11 @@ import { get } from "@/lib/server-api";
 export const metadata = { title: "Checkout" };
 
 export default async function Checkout() {
+  const [settings, areas] = await Promise.all([get("/settings"), get("/areas")]);
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">Checkout</h1>
-      <CheckoutForm settings={await get("/settings")} />
+      <CheckoutForm settings={settings} areas={areas} />
     </div>
   );
 }

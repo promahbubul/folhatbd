@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 
 export function TextField({ control, name, label, description, multiline, ...props }) {
   const Component = multiline ? Textarea : Input;
@@ -40,13 +41,29 @@ export function SwitchField({ control, name, label }) {
   );
 }
 
+export function SelectField({ control, name, label, options, placeholder, className }) {
+  return (
+    <Controller
+      control={control}
+      name={name}
+      render={({ field, fieldState }) => (
+        <Field data-invalid={fieldState.invalid}>
+          <FieldLabel htmlFor={name}>{label}</FieldLabel>
+          <OptionSelect id={name} options={options} value={field.value == null ? null : String(field.value)} onChange={field.onChange} placeholder={placeholder} aria-invalid={fieldState.invalid} className={cn("w-full", className)} />
+          <FieldError errors={[fieldState.error]} />
+        </Field>
+      )}
+    />
+  );
+}
+
 // options: { value: label }
-export function OptionSelect({ options, value, onChange, className, ...props }) {
+export function OptionSelect({ options, value, onChange, className, placeholder, ...props }) {
   const items = Object.entries(options).map(([v, label]) => ({ value: v, label }));
   return (
     <Select items={items} value={value} onValueChange={onChange}>
       <SelectTrigger className={className} {...props}>
-        <SelectValue />
+        <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent alignItemWithTrigger={false}>
         {items.map((i) => (

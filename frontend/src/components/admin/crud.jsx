@@ -3,7 +3,7 @@
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { ConfirmDelete, Loadable, useAdmin, useSave } from "@/components/admin/shared";
+import { ConfirmDelete, Loadable, Pager, useAdmin, useSave } from "@/components/admin/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -26,8 +26,10 @@ function RecordForm({ path, record, empty, fields, onDone }) {
 
 // তালিকা, নতুন, বদল ও মোছা। empty না দিলে "নতুন" ও "মোছা" থাকে না।
 // columns: [["শিরোনাম", (record) => node]], fields: (control) => node
-export function Crud({ path, noun, empty, columns, fields, nameOf }) {
-  const query = useAdmin(path);
+// paged: সার্ভার পেজ করে পাঠায়। toForm: রেকর্ড থেকে ফর্মের মান।
+export function Crud({ path, noun, empty, columns, fields, nameOf, paged, canEdit = true, canDelete = !!empty, toForm = (r) => r }) {
+  const [page, setPage] = useState(1);
+  const query = useAdmin(path, paged && { page });
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const remove = useSave((id) => api.delete(`/admin/${path}/${id}`), { message: "Deleted" });
@@ -35,28 +37,36 @@ export function Crud({ path, noun, empty, columns, fields, nameOf }) {
     <>
       {empty && <Button size="lg" onClick={() => setEditing("new")}><Plus /> New {noun}</Button>}
       <Loadable query={query}>
-        {(records) => (
-          <Table>
-            <TableHeader><TableRow>{columns.map(([label]) => <TableHead key={label}>{label}</TableHead>)}<TableHead>Status</TableHead><TableHead /></TableRow></TableHeader>
-            <TableBody>
-              {records.map((r) => (
-                <TableRow key={r.id}>
-                  {columns.map(([label, render]) => <TableCell key={label} className="whitespace-normal">{render(r)}</TableCell>)}
-                  <TableCell><Badge variant={r.isActive ? "secondary" : "outline"}>{r.isActive ? "Live" : "Hidden"}</Badge></TableCell>
-                  <TableCell className="text-right whitespace-nowrap">
-                    <Button variant="ghost" size="icon-lg" aria-label={`Edit ${nameOf(r)}`} onClick={() => setEditing(r)}><Pencil /></Button>
-                    {empty && <Button variant="ghost" size="icon-lg" aria-label={`Delete ${nameOf(r)}`} onClick={() => setDeleting({ id: r.id, name: nameOf(r) })}><Trash2 /></Button>}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
+        {(data) => {
+          const records = paged ? data.items : data;
+          if (!records.length) return <p className="py-10 text-center text-muted-foreground">Nothing here yet</p>;
+          const hasStatus = "isActive" in records[0];
+          return (
+            <>
+              <Table>
+                <TableHeader><TableRow>{columns.map(([label]) => <TableHead key={label}>{label}</TableHead>)}{hasStatus && <TableHead>Status</TableHead>}<TableHead /></TableRow></TableHeader>
+                <TableBody>
+                  {records.map((r) => (
+                    <TableRow key={r.id}>
+                      {columns.map(([label, render]) => <TableCell key={label} className="whitespace-normal">{render(r)}</TableCell>)}
+                      {hasStatus && <TableCell><Badge variant={r.isActive ? "secondary" : "outline"}>{r.isActive ? "Live" : "Hidden"}</Badge></TableCell>}
+                      <TableCell className="text-right whitespace-nowrap">
+                        {canEdit && <Button variant="ghost" size="icon-lg" aria-label={`Edit ${nameOf(r)}`} onClick={() => setEditing(r)}><Pencil /></Button>}
+                        {canDelete && <Button variant="ghost" size="icon-lg" aria-label={`Delete ${nameOf(r)}`} onClick={() => setDeleting({ id: r.id, name: nameOf(r) })}><Trash2 /></Button>}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              {paged && <Pager data={data} page={page} onChange={setPage} />}
+            </>
+          );
+        }}
       </Loadable>
       <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader><DialogTitle>{editing === "new" ? `New ${noun}` : `Edit ${noun}`}</DialogTitle></DialogHeader>
-          {editing && <RecordForm path={path} record={editing === "new" ? null : editing} empty={empty} fields={fields} onDone={() => setEditing(null)} />}
+          {editing && <RecordForm path={path} record={editing === "new" ? null : toForm(editing)} empty={empty} fields={fields} onDone={() => setEditing(null)} />}
         </DialogContent>
       </Dialog>
       <ConfirmDelete target={deleting} onClose={() => setDeleting(null)} onConfirm={remove.mutate} />

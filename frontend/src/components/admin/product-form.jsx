@@ -11,7 +11,7 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/lib/api";
 
-const emptyVariant = { label: "১ কেজি", price: "", comparePrice: "", costPrice: "", stock: "", isActive: true };
+const emptyVariant = { label: "১ কেজি", size: 1, price: "", comparePrice: "", isActive: true };
 
 function ImagesField({ value, onChange }) {
   return (
@@ -35,8 +35,8 @@ function ImagesField({ value, onChange }) {
 export function ProductForm({ product, categories, onDone }) {
   const { control, handleSubmit } = useForm({
     defaultValues: product
-      ? { ...product, images: product.images.map((i) => i.url) }
-      : { name: "", slug: "", origin: "", description: "", storageTips: "", taste: "", season: "", categoryId: categories[0]?.id, isActive: true, isFeatured: false, images: [], variants: [emptyVariant] },
+      ? { ...product, images: product.images.map((i) => i.url), variants: product.variants.map((v) => ({ ...v, size: Number(v.size) })) }
+      : { name: "", slug: "", origin: "", description: "", storageTips: "", taste: "", season: "", categoryId: categories[0]?.id, unit: "কেজি", stock: 0, unitCost: 0, preorder: false, isActive: true, isFeatured: false, images: [], variants: [emptyVariant] },
   });
   // keyName না বদলালে useFieldArray আমাদের variant id মুছে দিত
   const { fields, append, remove } = useFieldArray({ control, name: "variants", keyName: "key" });
@@ -65,25 +65,32 @@ export function ProductForm({ product, categories, onDone }) {
             )}
           />
           <TextField control={control} name="origin" label="Origin" placeholder="রাজশাহী" />
+          <TextField control={control} name="unit" label="Bought and counted in" placeholder="কেজি" description="For example কেজি, ডজন or টি" required />
+          {!product && (
+            <div className="grid grid-cols-2 gap-3">
+              <TextField control={control} name="stock" label="Stock now" {...number} step="0.001" />
+              <TextField control={control} name="unitCost" label="Cost of one" {...number} step="0.01" />
+            </div>
+          )}
         </div>
         <fieldset className="space-y-3">
-          <legend className="font-medium">Weights and prices</legend>
+          <legend className="font-medium">Packs and prices</legend>
+          <p className="text-sm text-muted-foreground">Size is how much of the stock one pack uses. For fruit counted in কেজি, a 500 gram pack is 0.5.</p>
           {fields.map((f, i) => (
             <div key={f.key} className="space-y-3 rounded-lg border p-3">
               <div className="flex items-end gap-2">
-                <TextField control={control} name={`variants.${i}.label`} label="Weight" required />
-                <Button type="button" variant="ghost" size="icon" aria-label="Remove this weight" disabled={fields.length === 1} onClick={() => remove(i)}><Trash2 /></Button>
+                <TextField control={control} name={`variants.${i}.label`} label="Pack name" required />
+                <Button type="button" variant="ghost" size="icon" aria-label="Remove this pack" disabled={fields.length === 1} onClick={() => remove(i)}><Trash2 /></Button>
               </div>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <TextField control={control} name={`variants.${i}.costPrice`} label="Cost" required {...number} />
+              <div className="grid grid-cols-3 gap-3">
+                <TextField control={control} name={`variants.${i}.size`} label="Size" required {...number} inputMode="decimal" min="0.001" step="0.001" />
                 <TextField control={control} name={`variants.${i}.price`} label="Price" required {...number} min="1" />
                 <TextField control={control} name={`variants.${i}.comparePrice`} label="Old price" {...number} />
-                <TextField control={control} name={`variants.${i}.stock`} label="Stock" required {...number} />
               </div>
               <SwitchField control={control} name={`variants.${i}.isActive`} label="On sale" />
             </div>
           ))}
-          <Button type="button" variant="outline" onClick={() => append({ ...emptyVariant, label: "" })}><Plus /> Add weight</Button>
+          <Button type="button" variant="outline" onClick={() => append({ ...emptyVariant, label: "" })}><Plus /> Add pack</Button>
         </fieldset>
         <Controller control={control} name="images" render={({ field }) => <ImagesField value={field.value} onChange={field.onChange} />} />
         <div className="grid gap-4 sm:grid-cols-2">
@@ -94,6 +101,7 @@ export function ProductForm({ product, categories, onDone }) {
         <TextField control={control} name="storageTips" label="Storage" multiline rows={2} />
         <SwitchField control={control} name="isActive" label="Show on site" />
         <SwitchField control={control} name="isFeatured" label="Show in today's rates" />
+        <SwitchField control={control} name="preorder" label="Take orders without stock, then buy (see Buying list)" />
         <Button type="submit" size="lg" disabled={save.isPending}>{save.isPending && <Spinner />} Save</Button>
       </FieldGroup>
     </form>

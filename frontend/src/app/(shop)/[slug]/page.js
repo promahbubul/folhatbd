@@ -17,7 +17,7 @@ export async function generateMetadata({ params }) {
 export default async function InfoPage({ params }) {
   const page = await load(params);
   if (!page) notFound();
-  const settings = await get("/settings");
+  const [settings, areas] = await Promise.all([get("/settings"), get("/areas")]);
   return (
     <InfoShell title={page.title} description={page.description} current={`/${page.slug}`}>
       {page.slug === "delivery" && (
@@ -26,6 +26,7 @@ export default async function InfoPage({ params }) {
           <tbody className="divide-y">
             <tr><td className="py-2.5 font-medium">Inside Dhaka</td><td>{taka(settings.deliveryInsideDhaka)}</td><td>{settings.timeInsideDhaka || "We will call you"}</td></tr>
             <tr><td className="py-2.5 font-medium">Outside Dhaka</td><td>{taka(settings.deliveryOutsideDhaka)}</td><td>{settings.timeOutsideDhaka || "We will call you"}</td></tr>
+            {areas.map((a) => <tr key={a.id}><td className="py-2.5 font-medium">{a.name}</td><td>{taka(a.charge)}</td><td>{(a.zone === "INSIDE_DHAKA" ? settings.timeInsideDhaka : settings.timeOutsideDhaka) || "We will call you"}</td></tr>)}
           </tbody>
         </table>
       )}

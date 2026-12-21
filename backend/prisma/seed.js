@@ -24,7 +24,7 @@ async function seedAdmin() {
     console.log("অ্যাডমিনের পাসওয়ার্ড আপডেট হয়েছে।");
     return;
   }
-  const user = await ctx.internalAdapter.createUser({ email, name: ADMIN_NAME || "Admin", emailVerified: true });
+  const user = await ctx.internalAdapter.createUser({ email, name: ADMIN_NAME || "Admin", emailVerified: true, role: "owner" });
   await ctx.internalAdapter.linkAccount({ userId: user.id, providerId: "credential", accountId: user.id, password });
   console.log("অ্যাডমিন তৈরি হয়েছে।");
 }
@@ -65,6 +65,17 @@ const catalog = [
   },
 ];
 
+// প্যাকের নাম থেকে মাপ: "৫০০ গ্রাম" → 0.5, "কার্টন (১৮ কেজি)" → 18, "৪টি" → 4, "৪-৫ কেজির ১টি" → 4.5
+const toNumber = (s) => Number(s.replace(/[০-৯]/g, (d) => "০১২৩৪৫৬৭৮৯".indexOf(d)));
+function sizeOf(label, unit) {
+  const kg = label.match(/([০-৯]+)(?:-([০-৯]+))? কেজি/);
+  if (unit === "কেজি" && kg) return kg[2] ? (toNumber(kg[1]) + toNumber(kg[2])) / 2 : toNumber(kg[1]);
+  const gram = label.match(/([০-৯]+) গ্রাম/);
+  if (gram) return toNumber(gram[1]) / 1000;
+  const count = label.match(/([০-৯]+) ?(?:টি|ডজন)/);
+  return count && unit !== "কেজি" ? toNumber(count[1]) : 1;
+}
+
 async function seedCatalog() {
   if (await prisma.category.count()) {
     console.log("ক্যাটালগে আগে থেকেই তথ্য আছে, নমুনা যোগ হয়নি।");
@@ -76,15 +87,19 @@ async function seedCatalog() {
         ...category,
         sortOrder,
         products: {
-          create: products.map(([name, slug, emoji, origin, isFeatured, description, variants]) => ({
-            name, slug, emoji, origin, isFeatured, description,
+          create: products.map(([name, slug, emoji, origin, isFeatured, description, variants]) => {
+            const unit = { "sagor-kola": "ডজন", "family-pack": "প্যাক" }[slug] ?? "কেজি";
+            const packs = variants.map(([label, price, comparePrice, cost, stock]) => ({ label, price, comparePrice, cost, stock, size: sizeOf(label, unit) }));
+            return {
+            name, slug, emoji, origin, isFeatured, description, unit,
+            stock: packs.reduce((n, p) => n + p.stock * p.size, 0),
+            unitCost: packs[0].cost / packs[0].size,
             storageTips: "ঠান্ডা ও শুকনো জায়গায় রাখুন। খাওয়ার আগে ভালো করে ধুয়ে নিন।",
             variants: {
-              create: variants.map(([label, price, comparePrice, costPrice, stock], i) => ({
-                label, price, comparePrice, costPrice, stock, sortOrder: i,
-              })),
+              create: packs.map(({ cost: _c, stock: _s, ...p }, sortOrder) => ({ ...p, sortOrder })),
             },
-          })),
+            };
+          }),
         },
       },
     });
@@ -105,7 +120,7 @@ async function seedPhotos() {
 
 async function seedContent() {
   const current = await getSettings();
-  const missing = Object.fromEntries(Object.entries(content.settings).filter(([key]) => !current[key]));
+  const missing = Object.fromEntries(Object.entries(content.settings).filter(([key]) => current[key] === null || current[key] === ""));
   if (Object.keys(missing).length) await prisma.setting.update({ where: { id: 1 }, data: missing });
 
   for (const page of content.pages) await prisma.page.upsert({ where: { slug: page.slug }, create: page, update: {} });
@@ -131,15 +146,16 @@ async function seedProducts() {
 
   const categories = Object.fromEntries((await prisma.category.findMany()).map((c) => [c.slug, c.id]));
   let added = 0;
-  for (const { labels, category, ...data } of content.newProducts) {
+  for (const { labels, sizes, category, unit = "কেজি", ...data } of content.newProducts) {
     if (!categories[category] || (await prisma.product.findUnique({ where: { slug: data.slug } }))) continue;
     await prisma.product.create({
       data: {
         ...data,
+        unit,
         categoryId: categories[category],
         isActive: false,
         images: { create: photosOf(data.slug).map((url, sortOrder) => ({ url, sortOrder })) },
-        variants: { create: labels.map((label, sortOrder) => ({ label, sortOrder, price: 0 })) },
+        variants: { create: labels.map((label, sortOrder) => ({ label, sortOrder, price: 0, size: sizes?.[sortOrder] ?? sizeOf(label, unit) })) },
       },
     });
     added += 1;

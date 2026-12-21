@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Loadable, useAdmin, useSave } from "@/components/admin/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,60 +9,77 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { api } from "@/lib/api";
 import { num, taka } from "@/lib/format";
 
-const FIELDS = { costPrice: "Cost", price: "Price", stock: "Stock" };
+const NUMBER = /^-?\d+(\.\d+)?$/;
 
 export default function Prices() {
   const query = useAdmin("products");
-  const [edits, setEdits] = useState({}); // { variantId: { price: "120" } }
+  const [edits, setEdits] = useState({}); // { "v12": { price: "120" }, "p3": { stock: "40", stockWas: "35.000" } }
   const count = Object.keys(edits).length;
 
   const save = useSave(async () => {
     const results = await Promise.allSettled(
-      Object.entries(edits).map(([id, data]) => api.patch(`/admin/variants/${id}`, data).then(() => id)),
+      Object.entries(edits).map(([key, data]) =>
+        api.patch(key[0] === "v" ? `/admin/variants/${key.slice(1)}` : `/admin/products/${key.slice(1)}/stock`, data).then(() => key),
+      ),
     );
     // যেগুলো সেভ হয়নি সেগুলো ঘরে থেকে যায়
     const done = new Set(results.filter((r) => r.status === "fulfilled").map((r) => r.value));
-    setEdits((old) => Object.fromEntries(Object.entries(old).filter(([id]) => !done.has(id))));
+    setEdits((old) => Object.fromEntries(Object.entries(old).filter(([key]) => !done.has(key))));
     const failed = results.find((r) => r.status === "rejected");
     if (failed) throw failed.reason;
   }, { message: "New rates are live" });
 
-  const change = (v, field, value) =>
-    setEdits(({ [v.id]: row, ...rest }) => {
-      const next = { ...row, [field]: value };
-      if (value === String(v[field])) delete next[field];
-      return Object.keys(next).length ? { ...rest, [v.id]: next } : rest;
+  const change = (key, record, field, value) =>
+    setEdits(({ [key]: row, ...rest }) => {
+      const next = { ...row, [field]: value, ...(field === "stock" && { stockWas: row?.stockWas ?? record.stock }) };
+      if (value !== "" && Number(value) === Number(record[field])) {
+        delete next[field];
+        if (field === "stock") delete next.stockWas;
+      }
+      return Object.keys(next).length ? { ...rest, [key]: next } : rest;
     });
-  const invalid = Object.values(edits).some((row) => Object.values(row).some((v) => !/^\d+$/.test(v)));
+  const invalid = Object.values(edits).some((row) => Object.values(row).some((v) => !NUMBER.test(v)));
+
+  const box = (key, record, field, label, props) => (
+    <Input type="number" min="0" inputMode="decimal" value={edits[key]?.[field] ?? Number(record[field])} onChange={(e) => change(key, record, field, e.target.value)} aria-label={label} className={`h-9 w-24 ${edits[key]?.[field] !== undefined ? "border-primary bg-secondary" : ""}`} {...props} />
+  );
 
   return (
     <>
       <div className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-background py-2">
-        <p className="text-muted-foreground">Edit any box, then save everything at once.</p>
+        <p className="text-muted-foreground">Purchases update cost and stock for you. Edit here only to correct them.</p>
         <Button size="lg" disabled={!count || invalid || save.isPending} onClick={() => save.mutate()}>{save.isPending && <Spinner />} Save{count > 0 && ` (${num(count)})`}</Button>
       </div>
       <Loadable query={query}>
         {(products) => (
           <Table>
             <TableHeader>
-              <TableRow><TableHead>Fruit</TableHead>{Object.values(FIELDS).map((l) => <TableHead key={l}>{l}</TableHead>)}<TableHead>Profit</TableHead></TableRow>
+              <TableRow><TableHead>Fruit</TableHead><TableHead>Cost</TableHead><TableHead>Stock</TableHead><TableHead>Price</TableHead><TableHead>Profit</TableHead></TableRow>
             </TableHeader>
             <TableBody>
-              {products.flatMap((p) => p.variants.map((v) => {
-                const row = { ...v, ...edits[v.id] };
-                const profit = Number(row.price) - Number(row.costPrice);
-                return (
-                  <TableRow key={v.id}>
-                    <TableCell><span className="font-medium">{p.name}</span><br /><span className="text-muted-foreground">{v.label}</span></TableCell>
-                    {Object.entries(FIELDS).map(([field, label]) => (
-                      <TableCell key={field}>
-                        <Input type="number" min="0" inputMode="numeric" value={row[field]} onChange={(e) => change(v, field, e.target.value)} aria-label={`${p.name} ${v.label} ${label}`} className={`h-9 w-24 ${edits[v.id]?.[field] !== undefined ? "border-primary bg-secondary" : ""}`} />
-                      </TableCell>
-                    ))}
-                    <TableCell className={profit < 0 ? "font-semibold text-destructive" : ""}>{profit < 0 ? `-${taka(-profit)}` : taka(profit)}</TableCell>
+              {products.toSorted((a, b) => b.isActive - a.isActive).map((p) => (
+                <Fragment key={p.id}>
+                  <TableRow className="border-b-0 bg-muted/50">
+                    <TableCell><span className="font-semibold">{p.name}</span>{!p.isActive && <span className="text-muted-foreground"> (hidden)</span>}<br /><span className="text-muted-foreground">per {p.unit}</span></TableCell>
+                    <TableCell>{box(`p${p.id}`, p, "unitCost", `${p.name} Cost`, { step: "0.01" })}</TableCell>
+                    <TableCell>{box(`p${p.id}`, p, "stock", `${p.name} Stock`, { step: "0.001", min: undefined })}</TableCell>
+                    <TableCell colSpan={2} className="text-muted-foreground">{p.preorder && "Takes orders without stock"}</TableCell>
                   </TableRow>
-                );
-              }))}
+                  {p.variants.map((v) => {
+                    const cost = Number(edits[`p${p.id}`]?.unitCost ?? p.unitCost) * Number(v.size);
+                    const profit = Math.round(Number(edits[`v${v.id}`]?.price ?? v.price) - cost);
+                    return (
+                      <TableRow key={v.id}>
+                        <TableCell className="pl-6">{v.label}</TableCell>
+                        <TableCell className="text-muted-foreground">{taka(Math.round(cost))}</TableCell>
+                        <TableCell />
+                        <TableCell>{box(`v${v.id}`, v, "price", `${p.name} ${v.label} Price`, { step: "1" })}</TableCell>
+                        <TableCell className={profit < 0 ? "font-semibold text-destructive" : ""}>{taka(profit)}</TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </Fragment>
+              ))}
             </TableBody>
           </Table>
         )}

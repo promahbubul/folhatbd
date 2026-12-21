@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/lib/api";
-import { num, CUSTOM_STATUS, dateTime, ORDER_STATUS, taka } from "@/lib/format";
+import { num, CUSTOM_STATUS, dateTime, day, ORDER_STATUS, taka } from "@/lib/format";
 import { trackSchema } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 
@@ -51,6 +51,7 @@ export function TrackOrder({ code }) {
             <h2 className="text-xl font-bold">{o.code}</h2>
             <p className="text-sm text-muted-foreground">{dateTime(o.createdAt)}</p>
           </div>
+          {o.deliveryDate && <p>Delivery on <strong>{day(o.deliveryDate)}</strong>{o.deliverySlot && `, ${o.deliverySlot}`}</p>}
           <Steps labels={o.type === "order" ? ORDER_STATUS : CUSTOM_STATUS} status={o.status} />
           {o.type === "order" ? (
             <dl className="space-y-1.5 border-t pt-4">

@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api } from "@/lib/api";
-import { taka } from "@/lib/format";
+import { qty, taka } from "@/lib/format";
 
 export default function Products() {
   const query = useAdmin("products");
@@ -24,7 +24,7 @@ export default function Products() {
       <Loadable query={query}>
         {(products) => (
           <Table>
-            <TableHeader><TableRow><TableHead>Fruit</TableHead><TableHead>Category</TableHead><TableHead>Price</TableHead><TableHead>Status</TableHead><TableHead /></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>Fruit</TableHead><TableHead>Category</TableHead><TableHead>Price</TableHead><TableHead>Stock</TableHead><TableHead>Status</TableHead><TableHead /></TableRow></TableHeader>
             <TableBody>
               {products.map((p) => (
                 <TableRow key={p.id}>
@@ -33,6 +33,7 @@ export default function Products() {
                   </TableCell>
                   <TableCell>{p.category.name}</TableCell>
                   <TableCell>{p.variants[0] && `${taka(p.variants[0].price)} / ${p.variants[0].label}`}</TableCell>
+                  <TableCell>{qty(p.stock, p.unit)}</TableCell>
                   <TableCell><Badge variant={p.isActive ? "secondary" : "outline"}>{p.isActive ? "Live" : "Hidden"}</Badge></TableCell>
                   <TableCell className="text-right">
                     <Button variant="ghost" size="icon-lg" aria-label={`Edit ${p.name}`} onClick={() => setEditing(p)}><Pencil /></Button>

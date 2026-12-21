@@ -12,6 +12,7 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "node prisma/seed.js",
     "db:studio": "prisma studio",
+    "test": "node --test tests/api.test.js",
     "db:temp": "node scripts/dev-db.js"
   },
   "dependencies": {

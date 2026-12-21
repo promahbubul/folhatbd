@@ -5,7 +5,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { Loadable, useAdmin } from "@/components/admin/shared";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { num, shortDate, taka } from "@/lib/format";
+import { num, qty, shortDate, taka } from "@/lib/format";
 
 function Stat({ label, value, note, href }) {
   const card = (
@@ -43,14 +43,14 @@ export default function Dashboard() {
             <Stat label="New orders" value={num(s.newOrders)} note="Waiting to be confirmed" href="/admin/orders" />
             <Stat label="New custom orders" value={num(s.newCustomOrders)} note="Waiting for a price" href="/admin/custom-orders" />
             <Stat label="Unread messages" value={num(s.unreadMessages)} note="From the contact page" href="/admin/messages" />
-            <Stat label="Orders today" value={num(s.today.orders)} note="Without cancelled orders" />
-            <Stat label="Sales, 30 days" value={taka(s.month.sales)} note={`${taka(s.today.sales)} from today's orders`} />
-            <Stat label="Profit, 30 days" value={taka(s.month.profit)} note={`${taka(s.today.profit)} from today's orders`} />
+            <Stat label="Orders today" value={num(s.ordersToday)} note="Without cancelled orders" />
+            {s.month && <Stat label="Sales, 30 days" value={taka(s.month.sales)} note={`${taka(s.today.sales)} delivered today`} />}
+            {s.month && <Stat label="Profit on fruit, 30 days" value={taka(s.month.profit)} note="Before wastage and expenses. See the full report." href="/admin/report" />}
           </div>
-          <Card>
+          {s.chart && <Card>
             <CardHeader>
               <CardTitle>Daily sales, last 30 days</CardTitle>
-              <CardDescription>Delivered orders only, by order date, without delivery charge</CardDescription>
+              <CardDescription>By delivery date, without delivery charge</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="h-64">
@@ -74,18 +74,18 @@ export default function Dashboard() {
                 </Table>
               </details>
             </CardContent>
-          </Card>
+          </Card>}
           <div className="grid gap-3 lg:grid-cols-2">
-            <Card>
+            {s.sources && <Card>
               <CardHeader><CardTitle>Where orders come from</CardTitle><CardDescription>Last 30 days, without cancelled orders</CardDescription></CardHeader>
               <CardContent>
                 {s.sources.length ? s.sources.map((x) => <p key={x.source} className="flex justify-between border-b py-2 last:border-0"><span>{x.source}</span><span className="font-semibold">{num(x.count)}</span></p>) : <p className="text-muted-foreground">No orders yet</p>}
               </CardContent>
-            </Card>
+            </Card>}
             <Card>
-              <CardHeader><CardTitle>Low stock</CardTitle><CardDescription>5 or fewer left</CardDescription></CardHeader>
+              <CardHeader><CardTitle>Low stock</CardTitle><CardDescription>5 or fewer left (kg, dozen or pieces)</CardDescription></CardHeader>
               <CardContent>
-                {s.lowStock.length ? s.lowStock.map((v) => <p key={v.id} className="flex justify-between border-b py-2 last:border-0"><span>{v.product.name}, {v.label}</span><span className="font-semibold">{num(v.stock)}</span></p>) : <p className="text-muted-foreground">Everything is in stock</p>}
+                {s.lowStock.length ? s.lowStock.map((v) => <p key={v.id} className="flex justify-between border-b py-2 last:border-0"><span>{v.name}</span><span className="font-semibold">{qty(v.stock, v.unit)}</span></p>) : <p className="text-muted-foreground">Everything is in stock</p>}
               </CardContent>
             </Card>
           </div>

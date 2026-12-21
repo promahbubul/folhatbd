@@ -24,6 +24,7 @@ function SettingsForm({ settings }) {
           <TextField control={control} name="timeInsideDhaka" label="Delivery time inside Dhaka" placeholder="24-48 hours" />
           <TextField control={control} name="timeOutsideDhaka" label="Delivery time outside Dhaka" placeholder="2-3 days" />
         </div>
+        <TextField control={control} name="deliverySlots" label="Delivery times customers can choose" multiline rows={3} description="One time per line. Leave empty to hide this choice at checkout." />
         <TextField control={control} name="address" label="Address" multiline rows={2} description="Leave empty to hide it." />
         <TextField control={control} name="facebookUrl" label="Facebook page" type="url" placeholder="https://facebook.com/yourpage" description="Leave empty to hide it." />
         <TextField control={control} name="notice" label="Notice at the top of the site" multiline rows={2} description="Leave empty to show delivery charges instead." />

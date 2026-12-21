@@ -14,6 +14,9 @@ export const checkoutSchema = z.object({
   phone,
   address: z.string().trim().min(8, "Enter your full address: house, road, area").max(500),
   zone: z.enum(["INSIDE_DHAKA", "OUTSIDE_DHAKA"]),
+  areaId: z.string(),
+  deliveryDate: z.string(),
+  deliverySlot: z.string(),
   note: z.string().max(500),
 });
 

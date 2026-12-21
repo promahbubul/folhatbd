@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { addDays, dhakaDay } from "../lib/utils.js";
 
 const toEnglishDigits = (s) => s.replace(/[০-৯]/g, (d) => "০১২৩৪৫৬৭৮৯".indexOf(d));
 
@@ -18,6 +19,11 @@ const slug = text(150).regex(
   "Link names can only use lowercase letters, numbers and hyphens",
 );
 
+// "2026-12-22" থেকে ডাটাবেজের তারিখ
+const day = z.iso.date("Choose a date");
+const date = day.transform((d) => new Date(d));
+const quantity = z.coerce.number("Enter a quantity").min(0.001, "Enter a quantity").max(1_000_000).transform((n) => Math.round(n * 1000) / 1000);
+
 export const id = z.coerce.number().int().positive();
 
 // ---------- ক্রেতা ----------
@@ -27,6 +33,12 @@ export const orderInput = z.object({
   address: text(500).min(8, "Enter your full address"),
   zone: z.enum(["INSIDE_DHAKA", "OUTSIDE_DHAKA"], "Choose a delivery area"),
   note: optional(500),
+  areaId: id.nullish(),
+  deliveryDate: day
+    .refine((d) => d > dhakaDay() && d <= addDays(dhakaDay(), 7), "Choose a delivery date within the next 7 days")
+    .transform((d) => new Date(d))
+    .nullish(),
+  deliverySlot: optional(100),
   items: z
     .array(z.object({ variantId: id, quantity: z.number().int().min(1).max(100) }))
     .min(1, "Your cart is empty")
@@ -68,14 +80,19 @@ export const categoryInput = z.object({
 const variantFields = {
   price: money.min(1, "Enter a price"),
   comparePrice: optionalMoney,
-  costPrice: money,
-  stock: z.coerce.number().int().min(0).max(1_000_000),
+  size: quantity,
 };
 
 // comparePrice এখানে নেই, নইলে না পাঠালেও null হয়ে মুছে যেত
-export const variantPatch = z
-  .object({ price: variantFields.price, costPrice: variantFields.costPrice, stock: variantFields.stock })
-  .partial();
+export const variantPatch = z.object({ price: variantFields.price });
+
+const stockFields = {
+  stock: z.coerce.number().min(-1_000_000).max(1_000_000),
+  unitCost: z.coerce.number().min(0).max(10_000_000),
+};
+// stockWas: পেজ খোলার সময়ের স্টক। মাঝে অর্ডার এলে পুরোনো সংখ্যা বসে না।
+export const stockPatch = z.object({ ...stockFields, stockWas: stockFields.stock }).partial()
+  .refine((v) => v.stock === undefined || v.stockWas !== undefined, "Refresh the page and try again");
 
 export const productInput = z.object({
   name: text(150).min(1, "Enter a name"),
@@ -87,6 +104,8 @@ export const productInput = z.object({
   taste: optional(190),
   season: optional(190),
   categoryId: id,
+  unit: text(20).min(1, "Enter a unit"),
+  preorder: z.boolean().default(false),
   isActive: z.boolean().default(true),
   isFeatured: z.boolean().default(false),
   images: z.array(z.string().regex(/^\/uploads\/[\w-]+\.webp$/)).max(8).default([]),
@@ -103,19 +122,27 @@ export const productInput = z.object({
     .max(20),
 });
 
+// স্টক ও কেনা দাম শুধু নতুন ফলে একবারে দেওয়া যায়
+export const newProductInput = productInput.extend({ stock: stockFields.stock.min(0).default(0), unitCost: stockFields.unitCost.default(0) });
+
 const page = z.coerce.number().int().min(1).catch(1);
+export const pageQuery = z.object({ page });
 const orderStatus = z.enum(["NEW", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"]);
 const customStatus = z.enum(["NEW", "QUOTED", "ACCEPTED", "DELIVERED", "CANCELLED"]);
 
-export const orderQuery = z.object({ page, q: text(100).optional(), status: orderStatus.optional() });
+export const orderQuery = z.object({ page, q: text(100).optional(), status: orderStatus.optional(), date: date.optional() });
 export const customOrderQuery = z.object({ page, q: text(100).optional(), status: customStatus.optional() });
 export const orderPatch = z.object({
   status: orderStatus.optional(),
   adminNote: text(1000).optional(),
+  riderId: text(191).min(1).nullable().optional(),
+  deliveryDate: date.nullable().optional(),
+  deliverySlot: text(100).nullable().optional(),
 });
 export const customOrderPatch = z.object({
   status: customStatus.optional(),
   quotedPrice: money.nullable().optional(),
+  cost: money.nullable().optional(),
   adminNote: text(1000).optional(),
 });
 
@@ -130,6 +157,7 @@ export const settingInput = z.object({
   facebookUrl: z.union([z.literal("").transform(() => null), z.null(), z.url({ protocol: /^https$/, error: "Enter a full https:// link" })]),
   timeInsideDhaka: text(100),
   timeOutsideDhaka: text(100),
+  deliverySlots: text(1000).default(""),
 });
 
 export const pageInput = z.object({
@@ -157,4 +185,42 @@ export const bannerInput = z.object({
 });
 
 export const blockInput = z.object({ phone, reason: optional(190) });
-export const messageQuery = z.object({ page });
+
+// ---------- ব্যবসার হিসাব ----------
+export const purchaseInput = z.object({
+  date,
+  supplier: text(150).min(1, "Enter who you bought from"),
+  transport: money.default(0),
+  note: optional(500),
+  items: z
+    .array(z.object({ productId: id, quantity, total: money.min(1, "Enter how much you paid") }))
+    .min(1, "Add at least one fruit")
+    .max(50),
+});
+export const wasteInput = z.object({ date, productId: id, quantity, reason: optional(190) });
+export const expenseInput = z.object({
+  date,
+  category: z.enum(["ADS", "DELIVERY", "PACKAGING", "STAFF", "OTHER"], "Choose a type"),
+  amount: money.min(1, "Enter an amount"),
+  note: optional(190),
+});
+export const areaInput = z.object({
+  name: text(100).min(1, "Enter a name"),
+  zone: z.enum(["INSIDE_DHAKA", "OUTSIDE_DHAKA"]),
+  charge: money,
+  sortOrder: z.coerce.number().int().default(0),
+  isActive: z.boolean().default(true),
+});
+export const reportQuery = z
+  .object({ from: day, to: day })
+  .refine((v) => v.from <= v.to, "The start date must be before the end date")
+  .refine((v) => Date.parse(v.to) - Date.parse(v.from) <= 366 * 86_400_000, "Choose a period of up to one year");
+export const buyingQuery = z.object({ until: day.optional() });
+
+// ---------- কর্মচারী ও ডেলিভারি ----------
+const role = z.enum(["owner", "manager", "rider"], "Choose a role");
+const password = z.string().min(8, "Passwords need at least 8 characters").max(128);
+export const staffInput = z.object({ name, email: z.email("Enter a valid email"), password, role });
+export const staffPatch = z.object({ role, banned: z.boolean(), password }).partial();
+export const deliveryQuery = z.object({ riderId: text(191).optional() });
+export const deliveryPatch = z.object({ status: z.enum(["SHIPPED", "DELIVERED"]).optional(), riderNote: optional(500).optional() });

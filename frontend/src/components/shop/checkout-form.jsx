@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
-import { TextField } from "@/components/form-fields";
+import { SelectField, TextField } from "@/components/form-fields";
 import { CartLines } from "@/components/shop/cart-lines";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
@@ -15,21 +15,28 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/lib/api";
-import { taka, ZONES } from "@/lib/format";
+import { day, slotList, taka, today, ZONES } from "@/lib/format";
 import { checkoutSchema } from "@/lib/schemas";
 import { getAttribution, track } from "@/lib/tracking";
 import { useCart, useCartLines } from "@/store/cart";
 
-export function CheckoutForm({ settings }) {
+const ANY = "ANY";
+
+export function CheckoutForm({ settings, areas }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { hydrated, lines, count, subtotal, hasProblem } = useCartLines();
   const charges = { INSIDE_DHAKA: settings.deliveryInsideDhaka, OUTSIDE_DHAKA: settings.deliveryOutsideDhaka };
   const form = useForm({
     resolver: zodResolver(checkoutSchema),
-    defaultValues: { customerName: "", phone: "", address: "", zone: "INSIDE_DHAKA", note: "" },
+    defaultValues: { customerName: "", phone: "", address: "", zone: "INSIDE_DHAKA", areaId: ANY, deliveryDate: ANY, deliverySlot: ANY, note: "" },
   });
-  const zone = useWatch({ control: form.control, name: "zone" });
+  const [zone, areaId] = useWatch({ control: form.control, name: ["zone", "areaId"] });
+  const zoneAreas = areas.filter((a) => a.zone === zone);
+  const charge = zoneAreas.find((a) => String(a.id) === areaId)?.charge ?? charges[zone];
+  const inDhaka = zone === "INSIDE_DHAKA"; // ঢাকার বাইরে কুরিয়ারে যায়, দিন-সময় বেছে নেওয়া যায় না
+  const slots = slotList(settings);
+  const dates = Array.from({ length: 6 }, (_, i) => today(i + 1));
 
   const started = useRef(false);
   useEffect(() => {
@@ -39,8 +46,14 @@ export function CheckoutForm({ settings }) {
   }, [count, subtotal]);
 
   const order = useMutation({
-    mutationFn: (values) =>
-      api.post("/orders", { ...values, ...getAttribution(), items: lines.map(({ variantId, quantity }) => ({ variantId, quantity })) }),
+    mutationFn: ({ areaId, deliveryDate, deliverySlot, ...values }) =>
+      api.post("/orders", {
+        ...values,
+        areaId: areaId === ANY ? null : areaId,
+        deliveryDate: inDhaka && deliveryDate !== ANY ? deliveryDate : null,
+        deliverySlot: inDhaka && deliverySlot !== ANY ? deliverySlot : null,
+        ...getAttribution(), items: lines.map(({ variantId, quantity }) => ({ variantId, quantity })),
+      }),
     onSuccess: ({ code, total }) => {
       track("Purchase", { value: total, currency: "BDT", content_type: "product", content_ids: lines.map((l) => String(l.variantId)) }, code);
       router.replace(`/order/${code}`);
@@ -73,7 +86,7 @@ export function CheckoutForm({ settings }) {
           render={({ field }) => (
             <FieldSet>
               <FieldLegend variant="label">Delivery area</FieldLegend>
-              <RadioGroup value={field.value} onValueChange={field.onChange} className="sm:grid-cols-2">
+              <RadioGroup value={field.value} onValueChange={(v) => { field.onChange(v); form.setValue("areaId", ANY); }} className="sm:grid-cols-2">
                 {Object.entries(ZONES).map(([value, label]) => (
                   <FieldLabel key={value} htmlFor={value} className="flex w-full cursor-pointer items-center gap-3 rounded border bg-card p-3">
                     <RadioGroupItem id={value} value={value} />
@@ -85,6 +98,15 @@ export function CheckoutForm({ settings }) {
             </FieldSet>
           )}
         />
+        {zoneAreas.length > 0 && (
+          <SelectField className="data-[size=default]:h-11" control={form.control} name="areaId" label="Your area" options={{ [ANY]: `Not listed (${taka(charges[zone])})`, ...Object.fromEntries(zoneAreas.map((a) => [a.id, `${a.name} (${taka(a.charge)})`])) }} />
+        )}
+        {inDhaka && (
+          <div className="grid gap-5 sm:grid-cols-2">
+            <SelectField className="data-[size=default]:h-11" control={form.control} name="deliveryDate" label="Delivery day" options={{ [ANY]: "As soon as possible", ...Object.fromEntries(dates.map((d) => [d, day(d)])) }} />
+            {slots.length > 0 && <SelectField className="data-[size=default]:h-11" control={form.control} name="deliverySlot" label="Delivery time" options={{ [ANY]: "Any time", ...Object.fromEntries(slots.map((s) => [s, s])) }} />}
+          </div>
+        )}
         <TextField control={form.control} name="note" label="Order note (optional)" multiline rows={2} />
       </FieldGroup>
       <aside className="space-y-3 rounded border p-5 lg:sticky lg:top-36">
@@ -92,8 +114,8 @@ export function CheckoutForm({ settings }) {
         <CartLines lines={lines} />
         <dl className="space-y-1 border-t pt-3">
           <div className="flex justify-between"><dt>Subtotal</dt><dd>{taka(subtotal)}</dd></div>
-          <div className="flex justify-between"><dt>Delivery</dt><dd>{taka(charges[zone])}</dd></div>
-          <div className="flex justify-between pt-1 text-xl font-bold"><dt>Total</dt><dd>{taka(subtotal + charges[zone])}</dd></div>
+          <div className="flex justify-between"><dt>Delivery</dt><dd>{taka(charge)}</dd></div>
+          <div className="flex justify-between pt-1 text-xl font-bold"><dt>Total</dt><dd>{taka(subtotal + charge)}</dd></div>
         </dl>
         <Button type="submit" size="lg" className="h-12 w-full text-base" disabled={order.isPending || hasProblem}>
           {order.isPending && <Spinner />} {hasProblem ? "Fix the stock issue first" : "Confirm order"}

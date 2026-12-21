@@ -15,22 +15,28 @@ model User {
   image         String?   @db.Text
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
+  role          String? // owner, manager, rider
+  banned        Boolean?  @default(false)
+  banReason     String?   @db.Text
+  banExpires    DateTime?
   sessions      Session[]
   accounts      Account[]
+  deliveries    Order[]
 
   @@map("user")
 }
 
 model Session {
-  id        String   @id @db.VarChar(191)
-  expiresAt DateTime
-  token     String   @unique
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  ipAddress String?
-  userAgent String?  @db.Text
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id             String   @id @db.VarChar(191)
+  expiresAt      DateTime
+  token          String   @unique
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  ipAddress      String?
+  userAgent      String?  @db.Text
+  impersonatedBy String?
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@map("session")
@@ -83,23 +89,30 @@ model Category {
 }
 
 model Product {
-  id          Int            @id @default(autoincrement())
-  name        String
-  slug        String         @unique
-  emoji       String?        @db.VarChar(16)
-  origin      String?
-  description String?        @db.Text
-  storageTips String?        @db.Text
-  taste       String?
-  season      String?
-  isActive    Boolean        @default(true)
-  isFeatured  Boolean        @default(false)
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
-  categoryId  Int
-  category    Category       @relation(fields: [categoryId], references: [id])
-  variants    Variant[]
-  images      ProductImage[]
+  id            Int            @id @default(autoincrement())
+  name          String
+  slug          String         @unique
+  emoji         String?        @db.VarChar(16)
+  origin        String?
+  description   String?        @db.Text
+  storageTips   String?        @db.Text
+  taste         String?
+  season        String?
+  isActive      Boolean        @default(true)
+  isFeatured    Boolean        @default(false)
+  unit          String         @default("কেজি") @db.VarChar(20) // যে এককে কেনা হয়
+  stock         Decimal        @default(0) @db.Decimal(12, 3) // unit-এ, অর্ডার হওয়া মাল বাদে
+  unitCost      Decimal        @default(0) @db.Decimal(12, 2) // প্রতি unit গড় কেনা দাম, গাড়ি ভাড়াসহ
+  preorder      Boolean        @default(false) // স্টক শেষ হলেও অর্ডার নেয়, stock তখন মাইনাস হয়
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  categoryId    Int
+  category      Category       @relation(fields: [categoryId], references: [id])
+  variants      Variant[]
+  images        ProductImage[]
+  orderItems    OrderItem[]
+  purchaseItems PurchaseItem[]
+  wastes        Waste[]
 
   @@index([categoryId])
   @@index([isActive, isFeatured])
@@ -107,13 +120,15 @@ model Product {
 }
 
 // ওজনের অপশন: ১ কেজি, ৫ কেজি, কার্টন। সব দাম পূর্ণ টাকায়।
+// স্টক ও কেনা দাম এখন Product-এ। এখানকার costPrice ও stock পুরোনো, আর ব্যবহার হয় না।
 model Variant {
   id           Int         @id @default(autoincrement())
   label        String
   price        Int
   comparePrice Int?
-  costPrice    Int         @default(0)
-  stock        Int         @default(0)
+  size         Decimal     @default(1) @db.Decimal(12, 3) // Product.unit-এর কতটুকু
+  costPrice    Int         @default(0) @ignore
+  stock        Int         @default(0) @ignore
   sortOrder    Int         @default(0)
   isActive     Boolean     @default(true)
   productId    Int
@@ -164,12 +179,21 @@ model Order {
   status         OrderStatus  @default(NEW)
   utmSource      String?
   utmCampaign    String?
+  area           String?
+  deliveryDate   DateTime?    @db.Date
+  deliverySlot   String?
+  riderId        String?
+  rider          User?        @relation(fields: [riderId], references: [id], onDelete: SetNull)
+  riderNote      String?      @db.Text
+  deliveredAt    DateTime?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   items          OrderItem[]
 
   @@index([status, createdAt])
   @@index([phone])
+  @@index([riderId, status])
+  @@index([deliveredAt])
   @@map("orders")
 }
 
@@ -181,12 +205,16 @@ model OrderItem {
   price       Int
   costPrice   Int
   quantity    Int
+  size        Decimal  @default(1) @db.Decimal(12, 3)
+  productId   Int?
+  product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
   orderId     Int
   order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   variantId   Int?
   variant     Variant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
 
   @@index([orderId])
+  @@index([productId])
   @@index([variantId])
   @@map("order_items")
 }
@@ -207,6 +235,8 @@ model CustomOrder {
   address      String?           @db.Text
   details      String            @db.Text
   quotedPrice  Int?
+  cost         Int? // আসল খরচ, লাভের হিসাবের জন্য
+  deliveredAt  DateTime?
   adminNote    String?           @db.Text
   status       CustomOrderStatus @default(NEW)
   createdAt    DateTime          @default(now())
@@ -218,17 +248,18 @@ model CustomOrder {
 
 // একটাই সারি থাকে (id = 1)
 model Setting {
-  id                   Int    @id @default(1)
-  shopName             String @default("ফলহাট")
-  phone                String @default("")
-  whatsapp             String @default("")
-  deliveryInsideDhaka  Int    @default(80)
-  deliveryOutsideDhaka Int    @default(150)
+  id                   Int     @id @default(1)
+  shopName             String  @default("ফলহাট")
+  phone                String  @default("")
+  whatsapp             String  @default("")
+  deliveryInsideDhaka  Int     @default(80)
+  deliveryOutsideDhaka Int     @default(150)
   notice               String? @db.Text
   address              String? @db.Text
   facebookUrl          String? @db.Text
   timeInsideDhaka      String  @default("")
   timeOutsideDhaka     String  @default("")
+  deliverySlots        String? @db.Text // প্রতি লাইনে একটি সময়
 
   @@map("settings")
 }
@@ -288,4 +319,96 @@ model BlockedPhone {
   createdAt DateTime @default(now())
 
   @@map("blocked_phones")
+}
+
+// ---------- ব্যবসার হিসাব ----------
+model Purchase {
+  id        Int            @id @default(autoincrement())
+  date      DateTime       @db.Date
+  supplier  String
+  transport Int            @default(0)
+  total     Int // ফলের দাম, গাড়ি ভাড়া বাদে
+  note      String?        @db.Text
+  createdAt DateTime       @default(now())
+  items     PurchaseItem[]
+
+  @@index([date])
+  @@map("purchases")
+}
+
+model PurchaseItem {
+  id          Int      @id @default(autoincrement())
+  productName String
+  unit        String   @db.VarChar(20)
+  quantity    Decimal  @db.Decimal(12, 3)
+  total       Int
+  cost        Decimal  @db.Decimal(12, 2) // total + ভাগের গাড়ি ভাড়া
+  productId   Int?
+  product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  purchaseId  Int
+  purchase    Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+
+  @@index([purchaseId])
+  @@index([productId])
+  @@map("purchase_items")
+}
+
+model Waste {
+  id          Int      @id @default(autoincrement())
+  date        DateTime @db.Date
+  productName String
+  unit        String   @db.VarChar(20)
+  quantity    Decimal  @db.Decimal(12, 3)
+  cost        Int
+  reason      String?
+  productId   Int?
+  product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+
+  @@index([date])
+  @@index([productId])
+  @@map("wastes")
+}
+
+enum ExpenseCategory {
+  ADS
+  DELIVERY
+  PACKAGING
+  STAFF
+  OTHER
+}
+
+model Expense {
+  id        Int             @id @default(autoincrement())
+  date      DateTime        @db.Date
+  category  ExpenseCategory
+  amount    Int
+  note      String?
+  createdAt DateTime        @default(now())
+
+  @@index([date])
+  @@map("expenses")
+}
+
+// যেসব এলাকার চার্জ জোনের সাধারণ চার্জ থেকে আলাদা
+model DeliveryArea {
+  id        Int          @id @default(autoincrement())
+  name      String
+  zone      DeliveryZone
+  charge    Int
+  sortOrder Int          @default(0)
+  isActive  Boolean      @default(true)
+
+  @@map("delivery_areas")
+}
+
+// কে কী বদলাল
+model Activity {
+  id        Int      @id @default(autoincrement())
+  userName  String
+  action    String   @db.Text
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("activities")
 }
