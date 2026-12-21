@@ -257,12 +257,12 @@ test("roles", async () => {
   assert.equal((await api("POST", "/api/admin/staff", { name: "আবার", email: "rider@test.local", password: "staff-pass-1", role: "rider" }, true)).s, 400);
   const as = (who, ...args) => { cookie = staff[who].cookie; return api(...args, true).finally(() => { cookie = owner; }); };
 
-  for (const p of ["orders", "custom-orders", "messages", "buying", "wastes", "stock", "deliveries", "stats", "riders"]) assert.equal((await as("manager", "GET", "/api/admin/" + p, null)).s, 200, p);
-  for (const p of ["products", "purchases", "expenses", "staff", "activity", "settings", "report?from=2026-01-01&to=2026-01-31", "areas"]) {
+  for (const p of ["orders", "custom-orders", "messages", "buying", "wastes", "stock", "deliveries", "stats", "riders", "leads", "reviews"]) assert.equal((await as("manager", "GET", "/api/admin/" + p, null)).s, 200, p);
+  for (const p of ["products", "purchases", "expenses", "staff", "activity", "settings", "report?from=2026-01-01&to=2026-01-31", "ads?from=2026-01-01&to=2026-01-31", "campaigns", "coupons", "landings", "areas"]) {
     assert.equal((await as("manager", "GET", "/api/admin/" + p, null)).s, 403, p);
     assert.equal((await as("rider", "GET", "/api/admin/" + p, null)).s, 403, p);
   }
-  for (const p of ["orders", "buying", "stats", "messages", "riders", "blocked"]) assert.equal((await as("rider", "GET", "/api/admin/" + p, null)).s, 403, p);
+  for (const p of ["orders", "buying", "stats", "messages", "riders", "blocked", "leads", "reviews"]) assert.equal((await as("rider", "GET", "/api/admin/" + p, null)).s, 403, p);
   for (const p of ["orders", "wastes", "stats", "buying", "stock"]) assert(!/costPrice|"cost"|profit|estimate|unitCost/.test(JSON.stringify((await as("manager", "GET", "/api/admin/" + p, null)).b)), p);
   // Better Auth-এর নিজের পথ দিয়েও নিজেকে মালিক বানানো যায় না
   assert.equal((await as("rider", "POST", "/api/auth/admin/set-role", { userId: staff.rider.id, role: "owner" })).s, 403);
@@ -311,4 +311,179 @@ test("report", async () => {
   await api("PATCH", `/api/admin/custom-orders/${c.id}`, { status: "DELIVERED", quotedPrice: 900, cost: 700 }, true);
   assert.equal((await get()).profit, b.profit + 300);
   assert.equal((await api("GET", "/api/admin/report?from=2026-02-01&to=2026-01-01", null, true)).s, 400);
+});
+
+// ---------- বিক্রি বাড়ানো ----------
+const place = (x) => api("POST", "/api/orders", { ...cust, ...x });
+const findOrder = async (code) => (await api("GET", `/api/admin/orders?q=${code}`, null, true)).b.items[0];
+const setStatus = async (code, status) => api("PATCH", `/api/admin/orders/${(await findOrder(code)).id}`, { status }, true);
+
+test("combo uses the stock and cost of its fruits", async () => {
+  const parts = ["fuji-apple", "malta", "komola", "peyara"];
+  for (const slug of parts) await setStock(slug, 6, { unitCost: 100 });
+  await setStock("malta", 3);
+  const pack = (await api("GET", "/api/products/family-pack")).b;
+  assert.equal(pack.variants[0].stock, 3); assert.equal(pack.contents.length, 4);
+  assert(!/unitCost|preorder|"components"/.test(JSON.stringify(pack)));
+
+  const items = [{ variantId: pack.variants[0].id, quantity: 2 }];
+  const malta = (await api("GET", "/api/products/malta")).b.variants[0].id;
+  assert.equal((await place({ items: [...items, { variantId: malta, quantity: 2 }] })).s, 409); // ২ + ২ > ৩
+  const r = await place({ phone: "01712000001", items });
+  assert.equal(r.s, 201, JSON.stringify(r.b));
+  for (const slug of parts) assert.equal(await stockOf(slug), slug === "malta" ? 1 : 4, slug);
+  assert.equal((await findOrder(r.b.code)).items[0].costPrice, 400);
+  const row = (await api("GET", "/api/admin/buying", null, true)).b.fruits.find((f) => f.name === "মাল্টা");
+  assert(row.unconfirmed >= 2);
+
+  // অর্ডারের পরে কম্বো বদলালেও আগের হিসাবেই স্টক ফেরে
+  const full = await product("family-pack");
+  const body = { ...full, images: full.images.map((i) => i.url) };
+  const put = (id, x) => api("PUT", `/api/admin/products/${id}`, x, true);
+  assert.equal((await put(full.id, { ...body, components: body.components.slice(0, 2) })).s, 200);
+  await setStatus(r.b.code, "CANCELLED");
+  for (const slug of parts) assert.equal(await stockOf(slug), slug === "malta" ? 3 : 6, slug);
+  assert.equal((await put(full.id, body)).s, 200);
+
+  await setStatus(r.b.code, "CONFIRMED");
+  await setStock("peyara", 4, { unitCost: 130 });
+  await setStatus(r.b.code, "SHIPPED");
+  assert.equal((await findOrder(r.b.code)).items[0].costPrice, 430);
+  await setStatus(r.b.code, "CANCELLED");
+
+  const m = await product("malta");
+  assert.equal((await api("DELETE", `/api/admin/products/${m.id}`, null, true)).s, 409);
+  assert.equal((await put(full.id, { ...body, components: [{ componentId: full.id, quantity: 1 }] })).s, 400);
+  assert.equal((await put(m.id, { ...m, images: m.images.map((i) => i.url), components: [{ componentId: full.components[0].componentId, quantity: 1 }] })).s, 409);
+  assert.equal((await api("PATCH", `/api/admin/products/${full.id}/stock`, { unitCost: 5 }, true)).s, 404);
+  assert.equal((await api("POST", "/api/admin/wastes", { date: today, productId: full.id, quantity: 1 }, true)).s, 404);
+  assert.equal((await api("POST", "/api/admin/purchases", { date: today, supplier: "হাজি", items: [{ productId: full.id, quantity: 1, total: 10 }] }, true)).s, 400);
+  assert(!(await api("GET", "/api/admin/stock", null, true)).b.some((p) => p.id === full.id));
+});
+
+test("coupons and free delivery", async () => {
+  await setStock("apple-kul", 500);
+  const v = (await api("GET", "/api/products/apple-kul")).b.variants[0]; // ৳120
+  const items = (quantity) => [{ variantId: v.id, quantity }];
+  const make = (x) => api("POST", "/api/admin/coupons", { value: 0, ...x }, true);
+  const c = await make({ code: "eid10", type: "PERCENT", value: 10, minOrder: 500, maxDiscount: 100, usageLimit: 2 });
+  assert.equal(c.s, 201, JSON.stringify(c.b)); assert.equal(c.b.code, "EID10");
+  assert.equal((await make({ code: "EID10", type: "FIXED", value: 5 })).s, 409);
+  assert.equal((await make({ code: "BAD", type: "PERCENT", value: 101 })).s, 400);
+  assert.equal((await make({ code: "BAD", type: "FIXED" })).s, 400);
+  assert.equal((await make({ code: "OLD", type: "FIXED", value: 50, endsOn: "2025-01-01" })).s, 201);
+  assert.equal((await make({ code: "LATER", type: "FIXED", value: 50, startsOn: "2099-01-01" })).s, 201);
+  assert.equal((await make({ code: "BIG", type: "FIXED", value: 5000 })).s, 201);
+  assert.equal((await make({ code: "FREEDEL", type: "FREE_DELIVERY" })).s, 201);
+
+  const check = (code, phone) => api("POST", "/api/coupons/check", { code, phone });
+  assert.deepEqual((await check(" eid10 ")).b, { code: "EID10", type: "PERCENT", value: 10, minOrder: 500, maxDiscount: 100 });
+  for (const code of ["NOPE", "OLD", "LATER"]) assert.equal((await check(code)).s, 409, code);
+
+  const left = await stockOf("apple-kul");
+  assert.equal((await place({ coupon: "EID10", items: items(4) })).s, 409); // ৪৮০ < ৫০০
+  assert.equal(await stockOf("apple-kul"), left);
+  const a = await place({ phone: "01712000011", coupon: "eid10", items: items(5) });
+  assert.equal(a.b.total, 600 - 60 + 80);
+  assert.equal((await place({ phone: "01712000011", coupon: "EID10", items: items(5) })).s, 409); // এক নম্বরে একবার
+  assert.equal((await check("EID10", "01712000011")).s, 409);
+  // শেষ একটা বাকি, একসাথে চারজন
+  const rs = await Promise.all([1, 2, 3, 4].map((n) => place({ phone: `0171200002${n}`, coupon: "EID10", items: items(10) })));
+  assert.deepEqual(rs.map((r) => r.s).sort(), [201, 409, 409, 409]);
+  const b = rs.find((r) => r.s === 201);
+  assert.equal(b.b.total, 1200 - 100 + 80); // সর্বোচ্চ ১০০
+  const used = async () => (await api("GET", "/api/admin/coupons", null, true)).b.find((x) => x.code === "EID10").usedCount;
+  assert.equal(await used(), 2);
+  await setStatus(b.b.code, "CANCELLED"); assert.equal(await used(), 1);
+  await setStatus(b.b.code, "CONFIRMED"); assert.equal(await used(), 2);
+  assert.equal((await place({ phone: "01712000031", coupon: "BIG", items: items(1) })).b.total, 80);
+  assert.equal((await place({ phone: "01712000032", coupon: "FREEDEL", items: items(1) })).b.total, 120);
+  assert.equal((await api("POST", "/api/track", { code: a.b.code, phone: "01712000011" })).b.discount, 60);
+
+  const st = (await api("GET", "/api/admin/settings", null, true)).b;
+  await api("PUT", "/api/admin/settings", { ...st, freeInsideDhaka: 1000 }, true);
+  assert.equal((await place({ phone: "01712000033", items: items(8) })).b.total, 960 + 80);
+  assert.equal((await place({ phone: "01712000033", items: items(9) })).b.total, 1080);
+  assert.equal((await place({ phone: "01712000033", zone: "OUTSIDE_DHAKA", items: items(9) })).b.total, 1080 + 150);
+  const f = await place({ phone: "01712000034", coupon: "FREEDEL", items: items(9) }); // এমনিতেই ফ্রি, কুপন খরচ হয় না
+  assert.equal(f.b.total, 1080); assert.equal((await findOrder(f.b.code)).couponCode, null);
+  await api("PUT", "/api/admin/settings", st, true);
+
+  const get = async () => (await api("GET", `/api/admin/report?from=${today}&to=${today}`, null, true)).b;
+  const before = await get();
+  await setStatus(a.b.code, "DELIVERED");
+  const after = await get();
+  assert.equal(after.income.discount - before.income.discount, -60);
+  assert.equal(after.income.fruit - before.income.fruit, 600);
+});
+
+test("reviews only from delivered orders", async () => {
+  const kul = (await api("GET", "/api/products/apple-kul")).b;
+  const phone = "01712000041";
+  const r = await place({ phone, items: [{ variantId: kul.variants[0].id, quantity: 1 }] });
+  const write = (x) => api("POST", "/api/reviews", { code: r.b.code, phone, productId: kul.id, name: "রহিমা", rating: 4, body: "টাটকা ছিল", ...x });
+  assert.equal((await write()).s, 409);
+  await setStatus(r.b.code, "DELIVERED");
+  assert.equal((await write({ phone: "01712000042" })).s, 404);
+  assert.equal((await write({ productId: kul.id + 1 })).s, 404);
+  assert.equal((await write({ rating: 6 })).s, 400);
+  assert.equal((await write()).s, 201); assert.equal((await write()).s, 409);
+  const shown = async () => (await api("GET", "/api/products/apple-kul")).b.reviews;
+  assert.deepEqual(await shown(), { items: [], count: 0, average: null });
+  const t = (await api("POST", "/api/track", { code: r.b.code, phone })).b;
+  assert.deepEqual(t.reviewed, [kul.id]); assert.equal(t.items[0].variantId, kul.variants[0].id);
+  assert.equal((await api("GET", "/api/admin/stats", null, true)).b.newReviews, 1);
+  const list = (await api("GET", "/api/admin/reviews?status=PENDING", null, true)).b.items;
+  assert.equal(list.length, 1);
+  await api("PATCH", `/api/admin/reviews/${list[0].id}`, { status: "APPROVED" }, true);
+  const s = await shown();
+  assert.equal(s.average, 4); assert.equal(s.count, 1); assert(!/phone|code|orderId/i.test(JSON.stringify(s)));
+  await api("PATCH", `/api/admin/reviews/${list[0].id}`, { status: "HIDDEN" }, true);
+  assert.equal((await shown()).count, 0);
+});
+
+test("landing pages and ad report", async () => {
+  const kul = await product("apple-kul");
+  const body = { slug: "kul-offer", title: "মিষ্টি আপেল কুল", productId: kul.id };
+  const l = await api("POST", "/api/admin/landings", body, true);
+  assert.equal(l.s, 201, JSON.stringify(l.b));
+  assert.equal((await api("POST", "/api/admin/landings", body, true)).s, 409);
+  const page = (await api("GET", "/api/landings/kul-offer")).b;
+  assert.equal(page.product.slug, "apple-kul"); assert(!/unitCost|preorder/.test(JSON.stringify(page)));
+  await setStock("apple-kul", 100, { unitCost: 80 });
+
+  const buy = (n, x) => place({ phone: `0171200005${n}`, items: [{ variantId: kul.variants[0].id, quantity: 2 }], utmSource: "facebook", utmCampaign: "Kul December", landing: "kul-offer", ...x });
+  const [a, b] = [await buy(1), await buy(2, { utmCampaign: "kul december " }), await buy(3)];
+  await setStatus(a.b.code, "DELIVERED"); await setStatus(b.b.code, "CANCELLED");
+  await api("POST", "/api/admin/expenses", { date: today, category: "ADS", amount: 30, campaign: "Kul December" }, true);
+  await api("POST", "/api/admin/expenses", { date: today, category: "ADS", amount: 70, campaign: "No orders yet" }, true);
+  const r = (await api("GET", `/api/admin/ads?from=${today}&to=${today}`, null, true)).b;
+  const row = r.campaigns.find((c) => c.campaign === "Kul December");
+  assert.deepEqual([row.placed, row.open, row.cancelled, row.delivered, row.sales, row.profit, row.spend, row.net], [3, 1, 1, 1, 240, 80, 30, 50]);
+  assert.equal(r.campaigns.find((c) => c.campaign === "No orders yet").net, -70);
+  assert.equal(r.landings.find((c) => c.landing === "kul-offer").placed, 3);
+  assert.equal(r.unmatchedSpend, 500); // আগের টেস্টের নামছাড়া খরচ
+  assert.deepEqual((await api("GET", "/api/admin/campaigns", null, true)).b.length > 0, true);
+  await api("PUT", `/api/admin/landings/${l.b.id}`, { ...body, isActive: false }, true);
+  assert.equal((await api("GET", "/api/landings/kul-offer")).s, 404);
+});
+
+test("unfinished orders", async () => {
+  const variantId = (await product("apple-kul")).variants[0].id;
+  const phone = "01712000061";
+  const send = (x) => api("POST", "/api/leads", { phone, name: "করিম", items: [{ variantId, quantity: 2 }], ...x });
+  const list = async () => (await api("GET", "/api/admin/leads", null, true)).b.items.filter((l) => l.phone === phone);
+  assert.deepEqual((await send()).b, { ok: true });
+  assert.equal((await send({ phone: "0171" })).s, 400);
+  await send({ address: "বাড়ি ২, মিরপুর" });
+  let [lead, ...more] = await list();
+  assert.equal(more.length, 0); assert.equal(lead.subtotal, 240); assert.equal(lead.address, "বাড়ি ২, মিরপুর");
+  await api("PATCH", `/api/admin/leads/${lead.id}`, { isCalled: true }, true);
+  assert.equal((await list())[0].updatedAt, lead.updatedAt);
+  await send(); assert.equal((await list())[0].isCalled, true);
+  await send({ items: [{ variantId, quantity: 3 }] }); assert.equal((await list())[0].isCalled, false);
+  await place({ phone, items: [{ variantId, quantity: 1 }] });
+  assert.equal((await list()).length, 0);
+  await send(); assert.equal((await list()).length, 0); // অর্ডারের ঠিক পরে দেরিতে আসা তথ্য
+  assert.equal((await api("GET", "/api/admin/leads")).s, 401);
 });

@@ -163,6 +163,19 @@ async function seedProducts() {
   console.log(`${added}টি নতুন ফল বন্ধ অবস্থায় যোগ হয়েছে।`);
 }
 
+// প্যাকের স্টক ও খরচ ভেতরের ফল থেকে হিসাব হয়। বর্ণনা বদলানো থাকলে ভেতরের ফলও আলাদা হতে পারে, তাই হাত দেওয়া হয় না।
+async function seedCombo() {
+  const pack = await prisma.product.findUnique({ where: { slug: "family-pack" }, include: { components: true } });
+  if (!pack || pack.components.length || pack.description !== content.details["family-pack"].description) return;
+  const fruits = await prisma.product.findMany({
+    where: { slug: { in: ["fuji-apple", "malta", "komola", "peyara"] }, unit: "কেজি", components: { none: {} } },
+    orderBy: { id: "asc" },
+  });
+  if (fruits.length !== 4) return;
+  await prisma.comboItem.createMany({ data: fruits.map((f) => ({ productId: pack.id, componentId: f.id, quantity: 1 })) });
+  console.log("ফ্যামিলি প্যাকে চারটি ফল যোগ হয়েছে।");
+}
+
 try {
   await getSettings();
   await seedAdmin();
@@ -170,6 +183,7 @@ try {
   await seedCatalog();
   await seedContent();
   await seedProducts();
+  await seedCombo();
 } catch (err) {
   console.error(err);
   process.exitCode = 1;

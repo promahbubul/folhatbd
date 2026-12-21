@@ -30,3 +30,9 @@ export const customOrderSchema = z.object({
 export const trackSchema = z.object({ code: z.string().trim().min(5, "Enter your order code"), phone });
 
 export const messageSchema = z.object({ name, phone, body: z.string().trim().min(5, "Write your message").max(2000) });
+
+export const reviewSchema = z.object({
+  rating: z.number().min(1, "Choose a rating"),
+  name: z.string().trim().min(2, "Enter your name").max(60),
+  body: z.string().max(1000),
+});

@@ -30,6 +30,11 @@ export default async function InfoPage({ params }) {
           </tbody>
         </table>
       )}
+      {page.slug === "delivery" && (settings.freeInsideDhaka || settings.freeOutsideDhaka) && (
+        <p className="mb-8 font-medium">
+          Free delivery: {[settings.freeInsideDhaka && `inside Dhaka on orders from ${taka(settings.freeInsideDhaka)}`, settings.freeOutsideDhaka && `outside Dhaka on orders from ${taka(settings.freeOutsideDhaka)}`].filter(Boolean).join(", ")}.
+        </p>
+      )}
       <RichText>{page.body}</RichText>
       <p className="mt-10 border-t pt-4 text-sm text-muted-foreground">Last updated {shortDate(page.updatedAt)} {new Date(page.updatedAt).getFullYear()}</p>
     </InfoShell>

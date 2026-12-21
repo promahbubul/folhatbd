@@ -5,12 +5,10 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useAddToCart } from "@/components/shop/add-button";
 import { FruitImage } from "@/components/shop/fruit-image";
+import { PackPicker, usePack } from "@/components/shop/pack-picker";
 import { Price } from "@/components/shop/price";
-import { Quantity } from "@/components/shop/quantity";
 import { Button } from "@/components/ui/button";
-import { FieldLabel } from "@/components/ui/field";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { num, taka } from "@/lib/format";
+import { qty, taka } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export function Gallery({ product }) {
@@ -31,13 +29,25 @@ export function Gallery({ product }) {
   );
 }
 
+export function Contents({ product }) {
+  if (!product.contents.length) return null;
+  return (
+    <div>
+      <h2 className="font-semibold">In this pack</h2>
+      <ul className="mt-1 divide-y border-y">
+        {product.contents.map((c) => <li key={c.name} className="flex justify-between py-2"><span>{c.name}</span><span className="text-muted-foreground">{qty(c.quantity, c.unit)}</span></li>)}
+      </ul>
+    </div>
+  );
+}
+
+const over = (amount) => amount && `, free from ${taka(amount)}`;
+
 export function PurchasePanel({ product, settings }) {
   const router = useRouter();
   const add = useAddToCart();
-  const [variantId, setVariantId] = useState((product.variants.find((v) => v.stock > 0) ?? product.variants[0]).id);
-  const [quantity, setQuantity] = useState(1);
-  const variant = product.variants.find((v) => v.id === variantId) ?? product.variants[0];
-  const soldOut = variant.stock < 1;
+  const pack = usePack(product);
+  const { variant, quantity, soldOut } = pack;
   const buyNow = () => {
     add(product, variant, quantity, { openCart: false });
     router.push("/checkout");
@@ -46,26 +56,13 @@ export function PurchasePanel({ product, settings }) {
   return (
     <div className="space-y-5">
       <Price variant={variant} className="text-3xl" />
-      <RadioGroup aria-label="Choose a weight" value={variantId} onValueChange={(id) => { setVariantId(id); setQuantity(1); }}>
-        {product.variants.map((v) => (
-          <FieldLabel key={v.id} htmlFor={`v-${v.id}`} className={cn("flex w-full cursor-pointer items-center gap-3 rounded border bg-card p-3 text-base", v.id === variant.id && "border-primary bg-secondary")}>
-            <RadioGroupItem id={`v-${v.id}`} value={v.id} disabled={v.stock < 1} />
-            <span>{v.label}</span>
-            <span className="ml-auto font-semibold">{v.stock < 1 ? "Out of stock" : taka(v.price)}</span>
-          </FieldLabel>
-        ))}
-      </RadioGroup>
-      <div className="flex items-center gap-4">
-        <span className="font-medium">Quantity</span>
-        <Quantity value={quantity} onChange={setQuantity} max={Math.min(100, variant.stock)} />
-        {!soldOut && variant.stock <= 5 && <span className="text-sm text-destructive">Only {num(variant.stock)} left</span>}
-      </div>
+      <PackPicker product={product} pack={pack} />
       <div className="grid grid-cols-2 gap-3">
         <Button size="lg" variant="outline" className="h-12 text-base" disabled={soldOut} onClick={() => add(product, variant, quantity)}>Add to cart</Button>
         <Button size="lg" className="h-12 text-base" disabled={soldOut} onClick={buyNow}>Buy now</Button>
       </div>
       <ul className="space-y-1.5 text-sm text-muted-foreground">
-        <li className="flex gap-2"><Truck className="mt-0.5 size-4 shrink-0" /> Dhaka {taka(settings.deliveryInsideDhaka)}{settings.timeInsideDhaka && `, ${settings.timeInsideDhaka}`}. Outside Dhaka {taka(settings.deliveryOutsideDhaka)}{settings.timeOutsideDhaka && `, ${settings.timeOutsideDhaka}`}.</li>
+        <li className="flex gap-2"><Truck className="mt-0.5 size-4 shrink-0" /> Dhaka {taka(settings.deliveryInsideDhaka)}{over(settings.freeInsideDhaka)}{settings.timeInsideDhaka && `, ${settings.timeInsideDhaka}`}. Outside Dhaka {taka(settings.deliveryOutsideDhaka)}{over(settings.freeOutsideDhaka)}{settings.timeOutsideDhaka && `, ${settings.timeOutsideDhaka}`}.</li>
         <li className="flex gap-2"><Banknote className="mt-0.5 size-4 shrink-0" /> Cash on delivery</li>
       </ul>
       <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-4 border-t bg-background px-4 py-2.5 md:hidden">

@@ -113,10 +113,27 @@ model Product {
   orderItems    OrderItem[]
   purchaseItems PurchaseItem[]
   wastes        Waste[]
+  components    ComboItem[]    @relation("combo") // থাকলে এটা কম্বো, স্টক ও খরচ এখান থেকেই হিসাব হয়
+  usedIn        ComboItem[]    @relation("component")
+  reviews       Review[]
+  landings      Landing[]
 
   @@index([categoryId])
   @@index([isActive, isFeatured])
   @@map("products")
+}
+
+model ComboItem {
+  id          Int     @id @default(autoincrement())
+  quantity    Decimal @db.Decimal(12, 3) // component-এর unit-এ, এক প্যাকে কতটুকু
+  productId   Int
+  product     Product @relation("combo", fields: [productId], references: [id], onDelete: Cascade)
+  componentId Int
+  component   Product @relation("component", fields: [componentId], references: [id], onDelete: Restrict)
+
+  @@unique([productId, componentId])
+  @@index([componentId])
+  @@map("combo_items")
 }
 
 // ওজনের অপশন: ১ কেজি, ৫ কেজি, কার্টন। সব দাম পূর্ণ টাকায়।
@@ -179,6 +196,9 @@ model Order {
   status         OrderStatus  @default(NEW)
   utmSource      String?
   utmCampaign    String?
+  landing        String? // কোন অ্যাড পেজ থেকে
+  couponCode     String?
+  discount       Int          @default(0)
   area           String?
   deliveryDate   DateTime?    @db.Date
   deliverySlot   String?
@@ -189,11 +209,14 @@ model Order {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   items          OrderItem[]
+  reviews        Review[]
 
   @@index([status, createdAt])
   @@index([phone])
   @@index([riderId, status])
   @@index([deliveredAt])
+  @@index([couponCode])
+  @@index([createdAt])
   @@map("orders")
 }
 
@@ -206,6 +229,7 @@ model OrderItem {
   costPrice   Int
   quantity    Int
   size        Decimal  @default(1) @db.Decimal(12, 3)
+  uses        Json? // কম্বো হলে এক প্যাকে যা যা যায়: [{ productId, name, quantity }]
   productId   Int?
   product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
   orderId     Int
@@ -260,6 +284,8 @@ model Setting {
   timeInsideDhaka      String  @default("")
   timeOutsideDhaka     String  @default("")
   deliverySlots        String? @db.Text // প্রতি লাইনে একটি সময়
+  freeInsideDhaka      Int? // এত টাকার ফল নিলে ডেলিভারি ফ্রি
+  freeOutsideDhaka     Int?
 
   @@map("settings")
 }
@@ -384,6 +410,7 @@ model Expense {
   category  ExpenseCategory
   amount    Int
   note      String?
+  campaign  String? // অ্যাডের খরচ হলে utm_campaign-এর নাম
   createdAt DateTime        @default(now())
 
   @@index([date])
@@ -411,4 +438,90 @@ model Activity {
 
   @@index([createdAt])
   @@map("activities")
+}
+
+// ---------- বিক্রি বাড়ানো ----------
+enum CouponType {
+  PERCENT
+  FIXED
+  FREE_DELIVERY
+}
+
+model Coupon {
+  id           Int        @id @default(autoincrement())
+  code         String     @unique @db.VarChar(30)
+  type         CouponType
+  value        Int        @default(0)
+  minOrder     Int        @default(0)
+  maxDiscount  Int?
+  usageLimit   Int?
+  usedCount    Int        @default(0) // বাতিল অর্ডার বাদে
+  oncePerPhone Boolean    @default(true)
+  startsOn     DateTime?  @db.Date
+  endsOn       DateTime?  @db.Date
+  isActive     Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+
+  @@map("coupons")
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  HIDDEN
+}
+
+// শুধু ডেলিভারি পাওয়া অর্ডার থেকে লেখা যায়
+model Review {
+  id        Int          @id @default(autoincrement())
+  name      String
+  rating    Int
+  body      String?      @db.Text
+  status    ReviewStatus @default(PENDING)
+  createdAt DateTime     @default(now())
+  orderId   Int
+  order     Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId Int
+  product   Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, productId])
+  @@index([productId, status])
+  @@index([status, createdAt])
+  @@map("reviews")
+}
+
+// অ্যাডের জন্য এক পাতার বিক্রির পেজ: /l/<slug>
+model Landing {
+  id        Int      @id @default(autoincrement())
+  slug      String   @unique
+  title     String
+  subtitle  String?  @db.Text
+  image     String?
+  body      String?  @db.Text // Markdown
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  productId Int
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@map("landings")
+}
+
+// চেকআউটে নম্বর দিয়ে অর্ডার শেষ করেননি। ৩০ দিন পর নিজে থেকে মুছে যায়।
+model Lead {
+  id          Int      @id @default(autoincrement())
+  phone       String   @unique @db.VarChar(20)
+  name        String?
+  address     String?  @db.Text
+  items       Json // [{ name, label, price, quantity }]
+  subtotal    Int
+  isCalled    Boolean  @default(false)
+  utmSource   String?
+  utmCampaign String?
+  landing     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([updatedAt])
+  @@map("leads")
 }

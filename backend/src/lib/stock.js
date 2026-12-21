@@ -1,9 +1,26 @@
+import { Prisma } from "@prisma/client";
 import { HttpError } from "./utils.js";
 
 // স্টক থাকে ফল ধরে (যেমন ৫৪ কেজি আপেল)। প্যাকের স্টক সেখান থেকে হিসাব হয়।
 const MAX_PER_ORDER = 100;
+
+export const withParts = { components: { include: { component: true }, orderBy: { id: "asc" } } };
+
+// এক প্যাকে কোন ফল কতটুকু যায়। কম্বো হলে কয়েকটি, নইলে ফলটি নিজেই।
+export const partsOf = (product, size) =>
+  product.components.length
+    ? product.components.map((c) => ({ product: c.component, quantity: c.quantity.mul(size) }))
+    : [{ product, quantity: size }];
+
 export const packsLeft = (product, size) =>
-  product.preorder ? MAX_PER_ORDER : Math.max(0, product.stock.div(size).floor().toNumber());
+  Math.min(...partsOf(product, size).map(({ product: p, quantity }) => (p.preorder ? MAX_PER_ORDER : Math.max(0, p.stock.div(quantity).floor().toNumber()))));
+
+export const packCost = (parts) => Math.round(parts.reduce((sum, { product, quantity }) => sum + product.unitCost.mul(quantity).toNumber(), 0));
+
+// অর্ডারের সময় যা ছিল তাই ধরা হয়, পরে কম্বো বদলালেও পুরোনো অর্ডারের স্টক ঠিক থাকে
+export const itemParts = (item) =>
+  item.uses?.map((u) => ({ ...u, quantity: new Prisma.Decimal(u.quantity) })) ??
+  (item.productId ? [{ productId: item.productId, name: item.productName, quantity: item.size }] : []);
 
 // stock >= quantity শর্তসহ এক কুয়েরিতে কমে, তাই একসাথে দুজন অর্ডার করলেও স্টক মাইনাস হয় না।
 // preorder চালু থাকলে মাইনাস হতে পারে, সেটাই কেনার তালিকায় দেখায়।

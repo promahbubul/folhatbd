@@ -1,6 +1,6 @@
 "use client";
 
-import { ChartNoAxesColumn, CircleHelp, CircleUser, ClipboardList, ExternalLink, FileText, History, Images, LayoutDashboard, LogOut, Mail, MapPin, NotebookPen, Package, PackageX, ReceiptText, Settings, ShoppingBasket, Tags, TrendingUp, Truck, Users, Wallet } from "lucide-react";
+import { BadgePercent, ChartNoAxesColumn, CircleHelp, CircleUser, ClipboardList, ExternalLink, FileText, History, Images, LayoutDashboard, LogOut, Mail, MapPin, Megaphone, NotebookPen, Package, PackageX, ReceiptText, PanelTop, PhoneMissed, Settings, ShoppingBasket, Star, Tags, TrendingUp, Truck, Users, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -18,7 +18,14 @@ const groups = [
     ["/admin/orders", "Orders", ShoppingBasket, OFFICE],
     ["/admin/deliveries", "Deliveries", Truck, ALL],
     ["/admin/custom-orders", "Custom orders", NotebookPen, OFFICE],
+    ["/admin/leads", "Unfinished orders", PhoneMissed, OFFICE],
     ["/admin/messages", "Messages", Mail, OFFICE],
+    ["/admin/reviews", "Reviews", Star, OFFICE],
+  ]],
+  ["Marketing", [
+    ["/admin/landings", "Ad pages", PanelTop, OWNER],
+    ["/admin/ads", "Ad results", Megaphone, OWNER],
+    ["/admin/coupons", "Coupons", BadgePercent, OWNER],
   ]],
   ["Stock", [
     ["/admin/buying", "Buying list", ClipboardList, OFFICE],

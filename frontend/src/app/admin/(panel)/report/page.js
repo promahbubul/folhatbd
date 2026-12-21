@@ -1,22 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { PeriodPicker, PERIODS } from "@/components/admin/period-picker";
 import { Loadable, useAdmin } from "@/components/admin/shared";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { EXPENSES, num, qty, taka, today } from "@/lib/format";
+import { EXPENSES, num, qty, taka } from "@/lib/format";
 
-const monthStart = (d) => `${d.slice(0, 7)}-01`;
-const lastMonthEnd = () => new Date(Date.parse(monthStart(today())) - 86_400_000).toISOString().slice(0, 10);
-const PERIODS = {
-  Today: () => ({ from: today(), to: today() }),
-  "Last 7 days": () => ({ from: today(-6), to: today() }),
-  "This month": () => ({ from: monthStart(today()), to: today() }),
-  "Last month": () => ({ from: monthStart(lastMonthEnd()), to: lastMonthEnd() }),
-};
-const INCOME = { fruit: "Fruit sold", delivery: "Delivery charges", custom: "Custom orders" };
+const INCOME = { fruit: "Fruit sold", delivery: "Delivery charges", custom: "Custom orders", discount: "Coupon discounts" };
 const SPENT = { fruit: "Cost of fruit sold", custom: "Cost of custom orders", waste: "Wastage", ...EXPENSES };
 
 function Lines({ title, labels, values }) {
@@ -37,18 +28,9 @@ function Lines({ title, labels, values }) {
 export default function Report() {
   const [range, setRange] = useState(PERIODS["This month"]);
   const query = useAdmin("report", range);
-  const set = (key) => (e) => e.target.value && setRange({ ...range, [key]: e.target.value });
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">
-        {Object.entries(PERIODS).map(([label, get]) => {
-          const p = get();
-          const active = p.from === range.from && p.to === range.to;
-          return <Button key={label} variant={active ? "default" : "outline"} aria-pressed={active} onClick={() => setRange(p)}>{label}</Button>;
-        })}
-        <Input type="date" aria-label="From" value={range.from} onChange={set("from")} className="h-9 w-40" />
-        <Input type="date" aria-label="To" value={range.to} onChange={set("to")} className="h-9 w-40" />
-      </div>
+      <PeriodPicker range={range} onChange={setRange} />
       <Loadable query={query}>
         {(r) => (
           <>

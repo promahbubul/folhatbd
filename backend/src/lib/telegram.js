@@ -23,6 +23,7 @@ export const notifyOrder = (o) =>
     [
       `New order ${o.code}: ${taka(o.total)}`,
       ...o.items.map((i) => `• ${i.productName}, ${i.label} × ${i.quantity}`),
+      o.couponCode && `Coupon: ${o.couponCode} (${o.discount ? `-${taka(o.discount)}` : "free delivery"})`,
       "",
       o.customerName,
       o.phone,
@@ -30,7 +31,7 @@ export const notifyOrder = (o) =>
       o.deliveryDate && `Deliver on: ${o.deliveryDate.toISOString().slice(0, 10)}`,
       o.deliverySlot && `Time: ${o.deliverySlot}`,
       o.note && `Note: ${o.note}`,
-      o.utmSource && `Source: ${o.utmSource}`,
+      o.utmSource && `Source: ${[o.utmSource, o.utmCampaign].filter(Boolean).join(", ")}`,
       `${env.FRONTEND_URL}/admin/orders`,
     ]
       .filter((line) => line != null && line !== false)

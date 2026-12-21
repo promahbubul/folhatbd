@@ -1,12 +1,14 @@
 import { Router } from "express";
 import { sendPurchaseEvent } from "../lib/meta.js";
 import { assertNotBlocked, createOrder } from "../lib/orders.js";
+import { findCoupon } from "../lib/pricing.js";
 import { prisma } from "../lib/prisma.js";
+import { productReviews } from "../lib/reviews.js";
 import { packsLeft } from "../lib/stock.js";
 import { notifyCustomOrder, notifyMessage, notifyOrder } from "../lib/telegram.js";
 import { customOrderCode, getSettings, HttpError } from "../lib/utils.js";
 import { limit } from "../middleware/index.js";
-import { customOrderInput, messageInput, orderInput, productQuery, trackInput } from "../schemas/index.js";
+import { couponCheck, customOrderInput, leadInput, messageInput, orderInput, productQuery, reviewInput, trackInput } from "../schemas/index.js";
 
 export const publicRoutes = Router();
 
@@ -32,10 +34,12 @@ const productSelect = {
   },
   stock: true,
   preorder: true,
+  components: { select: { quantity: true, component: { select: { name: true, unit: true, stock: true, preorder: true } } }, orderBy: { id: "asc" } },
 };
-const forCustomer = ({ stock, preorder, variants, ...product }) => ({
+const forCustomer = ({ stock, preorder, variants, components, ...product }) => ({
   ...product,
-  variants: variants.map(({ size, ...v }) => ({ ...v, stock: packsLeft({ stock, preorder }, size) })),
+  contents: components.map((c) => ({ name: c.component.name, unit: c.component.unit, quantity: c.quantity.toNumber() })),
+  variants: variants.map(({ size, ...v }) => ({ ...v, stock: packsLeft({ stock, preorder, components }, size) })),
 });
 const visible = { isActive: true, category: { isActive: true }, variants: { some: { isActive: true } } };
 
@@ -90,12 +94,52 @@ publicRoutes.get("/products/:slug", async (req, res) => {
     select: productSelect,
   });
   if (!product) throw new HttpError(404, "Fruit not found");
-  res.json(forCustomer(product));
+  res.json({ ...forCustomer(product), reviews: await productReviews(product.id) });
+});
+
+// অ্যাডের পেজ
+publicRoutes.get("/landings/:slug", async (req, res) => {
+  const landing = await prisma.landing.findFirst({
+    where: { slug: req.params.slug, isActive: true, product: visible },
+    select: { slug: true, title: true, subtitle: true, image: true, body: true, product: { select: productSelect } },
+  });
+  if (!landing) throw new HttpError(404, "Page not found");
+  res.json({ ...landing, product: { ...forCustomer(landing.product), reviews: await productReviews(landing.product.id) } });
+});
+
+publicRoutes.post("/coupons/check", limit(30), async (req, res) => {
+  const { code, phone } = couponCheck.parse(req.body);
+  const { type, value, minOrder, maxDiscount } = await findCoupon(prisma, code, phone);
+  res.json({ code, type, value, minOrder, maxDiscount });
+});
+
+// চেকআউটে নম্বর লেখার পর। ক্রেতাকে কিছুই ফেরত যায় না, যাতে এখান থেকে অন্যের তথ্য জানা না যায়।
+publicRoutes.post("/leads", limit(40), async (req, res) => {
+  const { phone, items, ...data } = leadInput.parse(req.body);
+  const [blocked, justOrdered, variants, old] = await Promise.all([
+    prisma.blockedPhone.findUnique({ where: { phone } }),
+    prisma.order.count({ where: { phone, createdAt: { gte: new Date(Date.now() - 10 * 60_000) } } }),
+    prisma.variant.findMany({ where: { id: { in: items.map((i) => i.variantId) } }, include: { product: { select: { name: true } } } }),
+    prisma.lead.findUnique({ where: { phone } }),
+  ]);
+  const rows = items.flatMap((i) => {
+    const v = variants.find((x) => x.id === i.variantId);
+    return v ? [{ name: v.product.name, label: v.label, price: v.price, quantity: i.quantity }] : [];
+  });
+  if (!blocked && !justOrdered && rows.length) {
+    const lead = { ...data, items: rows, subtotal: rows.reduce((n, r) => n + r.price * r.quantity, 0) };
+    // কল করার পরে আবার অন্য ফল নিয়ে এলে নতুন হিসেবে দেখায়
+    const summary = (list) => list.map((r) => `${r.name}|${r.label}|${r.quantity}`).join();
+    const changed = old && summary(old.items) !== summary(rows);
+    await prisma.lead.upsert({ where: { phone }, create: { phone, ...lead }, update: { ...lead, ...(changed && { isCalled: false }) } });
+  }
+  res.json({ ok: true });
 });
 
 publicRoutes.post("/orders", limit(20), async (req, res) => {
   const input = orderInput.parse(req.body);
   const order = await createOrder(input);
+  await prisma.lead.deleteMany({ where: { phone: order.phone } }).catch((err) => console.error("Lead error:", err.message));
   void notifyOrder(order);
   void sendPurchaseEvent(order, { ip: req.ip, userAgent: req.get("user-agent"), fbp: input.fbp, fbc: input.fbc });
   res.status(201).json({ code: order.code, total: order.total });
@@ -139,15 +183,21 @@ publicRoutes.post("/track", limit(30), async (req, res) => {
       code: true,
       status: true,
       subtotal: true,
+      couponCode: true,
+      discount: true,
       deliveryCharge: true,
       total: true,
       deliveryDate: true,
       deliverySlot: true,
       createdAt: true,
-      items: { select: { id: true, productName: true, label: true, price: true, quantity: true } },
+      items: { select: { id: true, variantId: true, productId: true, productName: true, label: true, price: true, quantity: true } },
+      reviews: { select: { productId: true } },
     },
   });
-  if (order) return res.json({ type: "order", ...order });
+  if (order) {
+    const { reviews, ...rest } = order;
+    return res.json({ type: "order", ...rest, reviewed: reviews.map((r) => r.productId) });
+  }
 
   const custom = await prisma.customOrder.findFirst({
     where,
@@ -155,4 +205,14 @@ publicRoutes.post("/track", limit(30), async (req, res) => {
   });
   if (!custom) throw new HttpError(404, "No order matches this code and mobile number");
   res.json({ type: "custom", ...custom });
+});
+
+publicRoutes.post("/reviews", limit(20), async (req, res) => {
+  const { code, phone, productId, ...data } = reviewInput.parse(req.body);
+  const order = await prisma.order.findFirst({ where: { code, phone, items: { some: { productId } } }, include: { reviews: { where: { productId } } } });
+  if (!order) throw new HttpError(404, "No order matches this code and mobile number");
+  if (order.status !== "DELIVERED") throw new HttpError(409, "You can write a review after your order is delivered");
+  if (order.reviews.length) throw new HttpError(409, "You have already reviewed this fruit");
+  await prisma.review.create({ data: { ...data, productId, orderId: order.id } });
+  res.status(201).json({ ok: true });
 });

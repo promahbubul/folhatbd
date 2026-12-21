@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useState } from "react";
-import { Loadable, useAdmin, useSave } from "@/components/admin/shared";
+import { comboCost, comboStock, Loadable, useAdmin, useSave } from "@/components/admin/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
@@ -61,12 +61,22 @@ export default function Prices() {
                 <Fragment key={p.id}>
                   <TableRow className="border-b-0 bg-muted/50">
                     <TableCell><span className="font-semibold">{p.name}</span>{!p.isActive && <span className="text-muted-foreground"> (hidden)</span>}<br /><span className="text-muted-foreground">per {p.unit}</span></TableCell>
-                    <TableCell>{box(`p${p.id}`, p, "unitCost", `${p.name} Cost`, { step: "0.01" })}</TableCell>
-                    <TableCell>{box(`p${p.id}`, p, "stock", `${p.name} Stock`, { step: "0.001", min: undefined })}</TableCell>
-                    <TableCell colSpan={2} className="text-muted-foreground">{p.preorder && "Takes orders without stock"}</TableCell>
+                    {p.components.length ? (
+                      <>
+                        <TableCell>{taka(Math.round(comboCost(p)))}</TableCell>
+                        <TableCell>{comboStock(p) ?? "Any"}</TableCell>
+                        <TableCell colSpan={2} className="whitespace-normal text-muted-foreground">Combo: {p.components.map((c) => `${c.component.name} ${num(Number(c.quantity))} ${c.component.unit}`).join(", ")}</TableCell>
+                      </>
+                    ) : (
+                      <>
+                        <TableCell>{box(`p${p.id}`, p, "unitCost", `${p.name} Cost`, { step: "0.01" })}</TableCell>
+                        <TableCell>{box(`p${p.id}`, p, "stock", `${p.name} Stock`, { step: "0.001", min: undefined })}</TableCell>
+                        <TableCell colSpan={2} className="text-muted-foreground">{p.preorder && "Takes orders without stock"}</TableCell>
+                      </>
+                    )}
                   </TableRow>
                   {p.variants.map((v) => {
-                    const cost = Number(edits[`p${p.id}`]?.unitCost ?? p.unitCost) * Number(v.size);
+                    const cost = (p.components.length ? comboCost(p) : Number(edits[`p${p.id}`]?.unitCost ?? p.unitCost)) * Number(v.size);
                     const profit = Math.round(Number(edits[`v${v.id}`]?.price ?? v.price) - cost);
                     return (
                       <TableRow key={v.id}>

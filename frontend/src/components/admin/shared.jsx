@@ -102,3 +102,10 @@ export function PagedList({ path, labels, byDate, children }) {
     </>
   );
 }
+
+// কম্বোর স্টক ও খরচ ভেতরের ফল থেকে, তাই এখানে শুধু দেখানো হয়
+export const comboCost = (p) => p.components.reduce((n, c) => n + Number(c.component.unitCost) * Number(c.quantity), 0);
+export const comboStock = (p) => {
+  const limits = p.components.filter((c) => !c.component.preorder).map((c) => Math.floor(Number(c.component.stock) / Number(c.quantity)));
+  return limits.length ? Math.max(0, Math.min(...limits)) : null;
+};

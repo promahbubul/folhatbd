@@ -11,9 +11,9 @@ import { FieldGroup } from "@/components/ui/field";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api } from "@/lib/api";
 
-function RecordForm({ path, record, empty, fields, onDone }) {
+function RecordForm({ path, record, empty, fields, toBody, onDone }) {
   const { control, handleSubmit } = useForm({ defaultValues: record ?? empty });
-  const save = useSave((v) => (record ? api.put(`/admin/${path}/${record.id}`, v) : api.post(`/admin/${path}`, v)), { onSuccess: onDone });
+  const save = useSave((v) => (record ? api.put(`/admin/${path}/${record.id}`, toBody(v)) : api.post(`/admin/${path}`, toBody(v))), { onSuccess: onDone });
   return (
     <form onSubmit={handleSubmit((v) => save.mutate(v))}>
       <FieldGroup>
@@ -26,8 +26,8 @@ function RecordForm({ path, record, empty, fields, onDone }) {
 
 // তালিকা, নতুন, বদল ও মোছা। empty না দিলে "নতুন" ও "মোছা" থাকে না।
 // columns: [["শিরোনাম", (record) => node]], fields: (control) => node
-// paged: সার্ভার পেজ করে পাঠায়। toForm: রেকর্ড থেকে ফর্মের মান।
-export function Crud({ path, noun, empty, columns, fields, nameOf, paged, canEdit = true, canDelete = !!empty, toForm = (r) => r }) {
+// paged: সার্ভার পেজ করে পাঠায়। toForm: রেকর্ড থেকে ফর্মের মান। toBody: ফর্ম থেকে যা পাঠানো হয়।
+export function Crud({ path, noun, empty, columns, fields, nameOf, paged, canEdit = true, canDelete = !!empty, toForm = (r) => r, toBody = (v) => v }) {
   const [page, setPage] = useState(1);
   const query = useAdmin(path, paged && { page });
   const [editing, setEditing] = useState(null);
@@ -66,7 +66,7 @@ export function Crud({ path, noun, empty, columns, fields, nameOf, paged, canEdi
       <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader><DialogTitle>{editing === "new" ? `New ${noun}` : `Edit ${noun}`}</DialogTitle></DialogHeader>
-          {editing && <RecordForm path={path} record={editing === "new" ? null : toForm(editing)} empty={empty} fields={fields} onDone={() => setEditing(null)} />}
+          {editing && <RecordForm path={path} record={editing === "new" ? null : toForm(editing)} empty={empty} fields={fields} toBody={toBody} onDone={() => setEditing(null)} />}
         </DialogContent>
       </Dialog>
       <ConfirmDelete target={deleting} onClose={() => setDeleting(null)} onConfirm={remove.mutate} />

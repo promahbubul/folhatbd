@@ -8,7 +8,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
-export function TextField({ control, name, label, description, multiline, ...props }) {
+export function TextField({ control, name, id = name, label, description, multiline, ...props }) {
   const Component = multiline ? Textarea : Input;
   return (
     <Controller
@@ -16,8 +16,8 @@ export function TextField({ control, name, label, description, multiline, ...pro
       name={name}
       render={({ field, fieldState }) => (
         <Field data-invalid={fieldState.invalid}>
-          <FieldLabel htmlFor={name}>{label}</FieldLabel>
-          <Component {...field} value={field.value ?? ""} id={name} aria-invalid={fieldState.invalid} {...props} />
+          <FieldLabel htmlFor={id}>{label}</FieldLabel>
+          <Component {...field} value={field.value ?? ""} id={id} aria-invalid={fieldState.invalid} {...props} />
           {description && <FieldDescription>{description}</FieldDescription>}
           <FieldError errors={[fieldState.error]} />
         </Field>

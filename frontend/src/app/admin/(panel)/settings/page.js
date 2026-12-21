@@ -21,6 +21,10 @@ function SettingsForm({ settings }) {
           <TextField control={control} name="deliveryOutsideDhaka" label="Delivery outside Dhaka (৳)" type="number" min="0" required />
         </div>
         <div className="grid grid-cols-2 gap-4">
+          <TextField control={control} name="freeInsideDhaka" label="Free inside Dhaka from (৳)" type="number" min="0" placeholder="Never free" description="Fruit total, before coupons." />
+          <TextField control={control} name="freeOutsideDhaka" label="Free outside Dhaka from (৳)" type="number" min="0" placeholder="Never free" />
+        </div>
+        <div className="grid grid-cols-2 gap-4">
           <TextField control={control} name="timeInsideDhaka" label="Delivery time inside Dhaka" placeholder="24-48 hours" />
           <TextField control={control} name="timeOutsideDhaka" label="Delivery time outside Dhaka" placeholder="2-3 days" />
         </div>

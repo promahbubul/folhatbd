@@ -7,13 +7,14 @@ import { saveAttribution, track } from "@/lib/tracking";
 
 const PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID;
 
+let loaded = false; // অ্যাডের পেজ ও দোকানের layout আলাদা, তাই component বদলালেও মনে থাকতে হয়
+
 export function MetaPixel() {
   const pathname = usePathname();
-  const first = useRef(true);
 
   useEffect(() => {
-    if (first.current) {
-      first.current = false; // প্রথম PageView নিচের স্ক্রিপ্টই পাঠায়
+    if (!loaded) {
+      loaded = true; // প্রথম PageView নিচের স্ক্রিপ্টই পাঠায়
       saveAttribution();
       return;
     }

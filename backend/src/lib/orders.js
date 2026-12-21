@@ -1,5 +1,6 @@
 import { prisma } from "./prisma.js";
-import { perProduct, takeStock } from "./stock.js";
+import { claimCoupon, findCoupon, priceOrder, recountCoupon } from "./pricing.js";
+import { itemParts, packCost, partsOf, perProduct, takeStock, withParts } from "./stock.js";
 import { getSettings, HttpError, orderCode, slotList } from "./utils.js";
 
 export async function assertNotBlocked(phone) {
@@ -7,9 +8,7 @@ export async function assertNotBlocked(phone) {
     throw new HttpError(403, "We can't take online orders from this number. Please contact us.");
 }
 
-const zoneCharge = (settings, zone) => (zone === "INSIDE_DHAKA" ? settings.deliveryInsideDhaka : settings.deliveryOutsideDhaka);
-
-export async function createOrder({ items, areaId, zone, deliveryDate, deliverySlot, fbp: _fbp, fbc: _fbc, ...customer }) {
+export async function createOrder({ items, areaId, zone, deliveryDate, deliverySlot, coupon: code, fbp: _fbp, fbc: _fbc, ...customer }) {
   await assertNotBlocked(customer.phone);
   const settings = await getSettings();
   const area = areaId ? await prisma.deliveryArea.findFirst({ where: { id: areaId, zone, isActive: true } }) : null;
@@ -24,16 +23,21 @@ export async function createOrder({ items, areaId, zone, deliveryDate, deliveryS
   return prisma.$transaction(async (tx) => {
     const variants = await tx.variant.findMany({
       where: { id: { in: ids }, isActive: true, product: { isActive: true, category: { isActive: true } } },
-      include: { product: true },
+      include: { product: { include: withParts } },
       orderBy: { id: "asc" },
     });
     if (variants.length !== ids.length) throw new HttpError(409, "Something in your cart is no longer available");
 
-    const wanted = variants.map((v) => ({ productId: v.productId, name: v.product.name, quantity: v.size.mul(quantities.get(v.id)) }));
+    const parts = new Map(variants.map((v) => [v.id, partsOf(v.product, v.size)]));
+    const wanted = variants.flatMap((v) =>
+      parts.get(v.id).map(({ product, quantity }) => ({ productId: product.id, name: product.name, quantity: quantity.mul(quantities.get(v.id)) })),
+    );
     for (const w of perProduct(wanted)) await takeStock(tx, w.productId, w.quantity, w.name);
 
     const subtotal = variants.reduce((sum, v) => sum + v.price * quantities.get(v.id), 0);
-    const deliveryCharge = area?.charge ?? zoneCharge(settings, zone);
+    const coupon = code ? await findCoupon(tx, code, customer.phone) : null;
+    const price = priceOrder({ settings, area, zone, subtotal, coupon });
+    if (price.couponCode) await claimCoupon(tx, coupon);
 
     return tx.order.create({
       data: {
@@ -44,8 +48,7 @@ export async function createOrder({ items, areaId, zone, deliveryDate, deliveryS
         deliveryDate,
         deliverySlot,
         subtotal,
-        deliveryCharge,
-        total: subtotal + deliveryCharge,
+        ...price,
         items: {
           create: variants.map((v) => ({
             variantId: v.id,
@@ -54,7 +57,10 @@ export async function createOrder({ items, areaId, zone, deliveryDate, deliveryS
             label: v.label,
             size: v.size,
             price: v.price,
-            costPrice: Math.round(v.product.unitCost.mul(v.size).toNumber()),
+            costPrice: packCost(parts.get(v.id)),
+            ...(v.product.components.length && {
+              uses: parts.get(v.id).map(({ product, quantity }) => ({ productId: product.id, name: product.name, quantity: quantity.toNumber() })),
+            }),
             quantity: quantities.get(v.id),
           })),
         },
@@ -76,7 +82,7 @@ export async function updateOrder(id, { status, ...data }) {
     if (!rider) throw new HttpError(400, "Choose a delivery person");
   }
   return prisma.$transaction(async (tx) => {
-    const order = await tx.order.findUniqueOrThrow({ where: { id }, include: { items: { include: { product: true } } } });
+    const order = await tx.order.findUniqueOrThrow({ where: { id }, include: { items: true } });
     let log = `Order ${order.code}: details updated`;
 
     if (status && status !== order.status) {
@@ -86,18 +92,24 @@ export async function updateOrder(id, { status, ...data }) {
       log = `Order ${order.code}: ${STATUS_NAMES[order.status]} → ${STATUS_NAMES[status]}`;
 
       // বাতিল হলে স্টক ফেরত যায়, বাতিল থেকে ফেরালে আবার কমে
-      const totals = perProduct(order.items.map((i) => ({ productId: i.productId, name: i.productName, quantity: i.size.mul(i.quantity) })));
+      const parts = order.items.map(itemParts);
+      const products = new Map((await tx.product.findMany({ where: { id: { in: parts.flat().map((p) => p.productId) } } })).map((p) => [p.id, p]));
+      const totals = perProduct(order.items.flatMap((i, n) => parts[n].map((p) => ({ ...p, quantity: p.quantity.mul(i.quantity) })))).filter((t) => products.has(t.productId));
       if (status === "CANCELLED") {
         for (const t of totals) await tx.product.update({ where: { id: t.productId }, data: { stock: { increment: t.quantity } } });
       } else if (order.status === "CANCELLED") {
         for (const t of totals) await takeStock(tx, t.productId, t.quantity, t.name);
       }
+      if (order.couponCode && status === "CANCELLED") await recountCoupon(tx, order.couponCode, -1);
+      else if (order.couponCode && order.status === "CANCELLED") await recountCoupon(tx, order.couponCode, 1);
 
       // মাল অনেক সময় অর্ডারের পরে কেনা হয়, তাই পাঠানোর সময়ের কেনা দামটাই আসল
       if (SENT.includes(status) && !SENT.includes(order.status)) {
-        for (const i of order.items)
-          if (i.product?.unitCost.gt(0))
-            await tx.orderItem.update({ where: { id: i.id }, data: { costPrice: Math.round(i.product.unitCost.mul(i.size).toNumber()) } });
+        for (const [n, i] of order.items.entries()) {
+          const now = parts[n].map((p) => ({ product: products.get(p.productId), quantity: p.quantity }));
+          if (now.length && now.every((p) => p.product?.unitCost.gt(0)))
+            await tx.orderItem.update({ where: { id: i.id }, data: { costPrice: packCost(now) } });
+        }
       }
     }
     return { order: await tx.order.update({ where: { id }, data, include: { items: true } }), log };

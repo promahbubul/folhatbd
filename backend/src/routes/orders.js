@@ -2,7 +2,7 @@ import { Router } from "express";
 import { updateOrder, WAITING } from "../lib/orders.js";
 import { paginate } from "../lib/paginate.js";
 import { prisma } from "../lib/prisma.js";
-import { takeStock } from "../lib/stock.js";
+import { itemParts, takeStock } from "../lib/stock.js";
 import { dayStart, dhakaDay } from "../lib/utils.js";
 import * as s from "../schemas/index.js";
 
@@ -21,19 +21,22 @@ const search = ({ q, status }) => ({
 
 // ---------- ড্যাশবোর্ড ----------
 const DAYS = 30;
+const leadSince = () => new Date(Date.now() - 30 * 86_400_000); // শেষ না করা অর্ডার এর বেশি রাখা হয় না
 
 orderRoutes.get("/stats", async (req, res) => {
   const days = Array.from({ length: DAYS }, (_, i) => dhakaDay(Date.now() - (DAYS - 1 - i) * 86_400_000));
   const since = dayStart(days[0]);
 
-  const [placed, delivered, newOrders, newCustomOrders, unreadMessages, lowStock] = await Promise.all([
+  const [placed, delivered, newOrders, newCustomOrders, unreadMessages, openLeads, newReviews, lowStock] = await Promise.all([
     prisma.order.findMany({ where: { createdAt: { gte: since }, status: { not: "CANCELLED" } }, select: { createdAt: true, utmSource: true } }),
     isOwner(req) ? prisma.order.findMany({ where: { status: "DELIVERED", deliveredAt: { gte: since } }, include: { items: true } }) : [],
     prisma.order.count({ where: { status: "NEW" } }),
     prisma.customOrder.count({ where: { status: "NEW" } }),
     prisma.message.count({ where: { isRead: false } }),
+    prisma.lead.count({ where: { isCalled: false, updatedAt: { gte: leadSince() } } }),
+    prisma.review.count({ where: { status: "PENDING" } }),
     prisma.product.findMany({
-      where: { stock: { lte: 5 }, isActive: true, preorder: false },
+      where: { components: { none: {} }, stock: { lte: 5 }, isActive: true, preorder: false },
       select: { id: true, name: true, unit: true, stock: true },
       orderBy: { stock: "asc" },
       take: 10,
@@ -51,8 +54,8 @@ orderRoutes.get("/stats", async (req, res) => {
   for (const o of delivered) {
     const row = chart.get(dhakaDay(o.deliveredAt));
     if (!row) continue;
-    row.sales += o.subtotal;
-    row.profit += o.items.reduce((sum, i) => sum + (i.price - i.costPrice) * i.quantity, 0);
+    row.sales += o.subtotal - o.discount;
+    row.profit += o.items.reduce((sum, i) => sum + (i.price - i.costPrice) * i.quantity, 0) - o.discount;
   }
   const rows = [...chart.values()];
   const sum = (key) => rows.reduce((total, r) => total + r[key], 0);
@@ -60,6 +63,8 @@ orderRoutes.get("/stats", async (req, res) => {
     newOrders,
     newCustomOrders,
     unreadMessages,
+    openLeads,
+    newReviews,
     ordersToday: rows.at(-1).orders,
     ...(isOwner(req) && {
       today: rows.at(-1),
@@ -170,14 +175,55 @@ orderRoutes.delete("/messages/:id", async (req, res) => {
   res.status(204).end();
 });
 
+// ---------- শেষ না করা অর্ডার ----------
+orderRoutes.get("/leads", async (req, res) => {
+  const { page } = s.pageQuery.parse(req.query);
+  await prisma.lead.deleteMany({ where: { updatedAt: { lt: leadSince() } } });
+  res.json(await paginate(prisma.lead, page, { orderBy: [{ isCalled: "asc" }, { updatedAt: "desc" }] }));
+});
+orderRoutes.patch("/leads/:id", async (req, res) => {
+  const id = paramId(req);
+  const { isCalled } = s.leadPatch.parse(req.body);
+  const { phone, updatedAt } = await prisma.lead.findUniqueOrThrow({ where: { id } });
+  res.locals.log = `Unfinished order ${phone}: ${isCalled ? "called" : "not called yet"}`;
+  res.json(await prisma.lead.update({ where: { id }, data: { isCalled, updatedAt } })); // সময়টা ক্রেতার, আমাদের নয়
+});
+orderRoutes.delete("/leads/:id", async (req, res) => {
+  const { phone } = await prisma.lead.delete({ where: { id: paramId(req) } });
+  res.locals.log = `Deleted the unfinished order from ${phone}`;
+  res.status(204).end();
+});
+
+// ---------- রিভিউ ----------
+orderRoutes.get("/reviews", async (req, res) => {
+  const { page, status } = s.reviewQuery.parse(req.query);
+  res.json(
+    await paginate(prisma.review, page, {
+      where: { status },
+      include: { product: { select: { name: true, slug: true } }, order: { select: { code: true, phone: true } } },
+    }),
+  );
+});
+orderRoutes.patch("/reviews/:id", async (req, res) => {
+  const { status } = s.reviewPatch.parse(req.body);
+  const review = await prisma.review.update({ where: { id: paramId(req) }, data: { status } });
+  res.locals.log = `Review from ${review.name}: ${status.toLowerCase()}`;
+  res.json(review);
+});
+orderRoutes.delete("/reviews/:id", async (req, res) => {
+  const { name } = await prisma.review.delete({ where: { id: paramId(req) } });
+  res.locals.log = `Deleted the review from ${name}`;
+  res.status(204).end();
+});
+
 // ---------- কেনার তালিকা ----------
 // হাতে আছে = stock + এখনো না পাঠানো অর্ডার (stock থেকে অর্ডার আগেই বাদ যায়)
 orderRoutes.get("/buying", async (req, res) => {
   const { until } = s.buyingQuery.parse(req.query);
   const [items, customOrders] = await Promise.all([
     prisma.orderItem.findMany({
-      where: { productId: { not: null }, order: { status: { in: WAITING } } },
-      include: { product: true, order: { select: { status: true, deliveryDate: true } } },
+      where: { order: { status: { in: WAITING } } },
+      include: { order: { select: { status: true, deliveryDate: true } } },
     }),
     prisma.customOrder.findMany({
       where: { status: "ACCEPTED" },
@@ -185,17 +231,23 @@ orderRoutes.get("/buying", async (req, res) => {
       orderBy: { createdAt: "asc" },
     }),
   ]);
+  const lines = items.flatMap((item) => itemParts(item).map((part) => ({ ...part, item })));
+  const products = new Map((await prisma.product.findMany({ where: { id: { in: lines.map((l) => l.productId) } } })).map((p) => [p.id, p]));
   const rows = new Map();
-  for (const { product: p, order, ...i } of items) {
+  for (const { productId, quantity: perPack, item } of lines) {
+    const p = products.get(productId);
+    if (!p) continue;
+    const { order } = item;
     if (!rows.has(p.id))
       rows.set(p.id, { id: p.id, name: p.name, unit: p.unit, unitCost: p.unitCost.toNumber(), onHand: p.stock.toNumber(), confirmed: 0, unconfirmed: 0, packs: {} });
     const row = rows.get(p.id);
-    const quantity = i.size.toNumber() * i.quantity;
+    const quantity = perPack.toNumber() * item.quantity;
     row.onHand += quantity;
     if (until && order.deliveryDate && order.deliveryDate > new Date(until)) continue;
     if (order.status === "CONFIRMED") {
       row.confirmed += quantity;
-      row.packs[i.label] = (row.packs[i.label] ?? 0) + i.quantity;
+      const label = item.uses ? item.productName : item.label;
+      row.packs[label] = (row.packs[label] ?? 0) + item.quantity;
     } else row.unconfirmed += quantity;
   }
   const round = (n) => Math.round(n * 1000) / 1000;
@@ -220,7 +272,7 @@ orderRoutes.get("/buying", async (req, res) => {
 
 // ---------- নষ্ট ফল ----------
 orderRoutes.get("/stock", async (_req, res) => {
-  res.json(await prisma.product.findMany({ select: { id: true, name: true, unit: true, stock: true, isActive: true }, orderBy: [{ isActive: "desc" }, { name: "asc" }] }));
+  res.json(await prisma.product.findMany({ where: { components: { none: {} } }, select: { id: true, name: true, unit: true, stock: true, isActive: true }, orderBy: [{ isActive: "desc" }, { name: "asc" }] }));
 });
 orderRoutes.get("/wastes", async (req, res) => {
   const { page } = s.pageQuery.parse(req.query);
@@ -230,7 +282,7 @@ orderRoutes.get("/wastes", async (req, res) => {
 orderRoutes.post("/wastes", async (req, res) => {
   const { productId, quantity, ...data } = s.wasteInput.parse(req.body);
   const waste = await prisma.$transaction(async (tx) => {
-    const p = await tx.product.findUniqueOrThrow({ where: { id: productId } });
+    const p = await tx.product.findUniqueOrThrow({ where: { id: productId, components: { none: {} } } });
     await takeStock(tx, p.id, quantity, p.name, { allowPreorder: false });
     return tx.waste.create({
       data: { ...data, productId, quantity, productName: p.name, unit: p.unit, cost: Math.round(p.unitCost.mul(quantity).toNumber()) },

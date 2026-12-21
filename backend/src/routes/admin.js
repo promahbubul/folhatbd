@@ -51,7 +51,20 @@ const productInclude = {
   category: true,
   images: { orderBy: { sortOrder: "asc" } },
   variants: { orderBy: { sortOrder: "asc" } },
+  components: { include: { component: { select: { name: true, unit: true, unitCost: true, stock: true, preorder: true } } }, orderBy: { id: "asc" } },
 };
+
+// কম্বোর ভেতরে কম্বো রাখা যায় না, নইলে স্টকের হিসাব জট পাকায়
+async function assertComponents(components, productId) {
+  if (!components.length) return;
+  const ids = components.map((c) => c.componentId);
+  if (ids.includes(productId)) throw new HttpError(400, "A combo can't contain itself");
+  if ((await prisma.product.count({ where: { id: { in: ids }, components: { none: {} } } })) !== ids.length)
+    throw new HttpError(400, "Choose single fruits for the combo, not another combo");
+  if (productId && (await prisma.comboItem.count({ where: { componentId: productId } })))
+    throw new HttpError(409, "This fruit is part of a combo, so it can't be a combo itself");
+}
+
 const imageRows = (images) => ({ create: images.map((url, sortOrder) => ({ url, sortOrder })) });
 
 adminRoutes.get("/products", async (_req, res) => {
@@ -59,11 +72,13 @@ adminRoutes.get("/products", async (_req, res) => {
 });
 
 adminRoutes.post("/products", async (req, res) => {
-  const { images, variants, ...data } = s.newProductInput.parse(req.body);
+  const { images, variants, components, ...data } = s.newProductInput.parse(req.body);
+  await assertComponents(components);
   const product = await prisma.product.create({
     data: {
       ...data,
       images: imageRows(images),
+      components: { create: components },
       variants: { create: variants.map(({ id: _id, ...v }, sortOrder) => ({ ...v, sortOrder })) },
     },
     include: productInclude,
@@ -73,7 +88,8 @@ adminRoutes.post("/products", async (req, res) => {
 
 adminRoutes.put("/products/:id", async (req, res) => {
   const productId = paramId(req);
-  const { images, variants, ...data } = s.productInput.parse(req.body);
+  const { images, variants, components, ...data } = s.productInput.parse(req.body);
+  await assertComponents(components, productId);
   const product = await prisma.$transaction(async (tx) => {
     const keep = variants.flatMap((v) => (v.id ? [v.id] : []));
     await tx.variant.deleteMany({ where: { productId, id: { notIn: keep } } });
@@ -82,9 +98,10 @@ adminRoutes.put("/products/:id", async (req, res) => {
       else await tx.variant.create({ data: { ...v, sortOrder, productId } });
     }
     await tx.productImage.deleteMany({ where: { productId } });
+    await tx.comboItem.deleteMany({ where: { productId } });
     return tx.product.update({
       where: { id: productId },
-      data: { ...data, images: imageRows(images) },
+      data: { ...data, images: imageRows(images), components: { create: components } },
       include: productInclude,
     });
   });
@@ -92,7 +109,10 @@ adminRoutes.put("/products/:id", async (req, res) => {
 });
 
 adminRoutes.delete("/products/:id", async (req, res) => {
-  await prisma.product.delete({ where: { id: paramId(req) } });
+  const id = paramId(req);
+  const combo = await prisma.comboItem.findFirst({ where: { componentId: id }, include: { product: { select: { name: true } } } });
+  if (combo) throw new HttpError(409, `This fruit is part of "${combo.product.name}". Remove it from the combo first.`);
+  await prisma.product.delete({ where: { id } });
   res.status(204).end();
 });
 
@@ -100,7 +120,7 @@ adminRoutes.delete("/products/:id", async (req, res) => {
 adminRoutes.patch("/products/:id/stock", async (req, res) => {
   const id = paramId(req);
   const { stock, stockWas, unitCost } = s.stockPatch.parse(req.body);
-  const old = await prisma.product.findUniqueOrThrow({ where: { id } });
+  const old = await prisma.product.findUniqueOrThrow({ where: { id, components: { none: {} } } });
   const { count } = await prisma.product.updateMany({ where: { id, ...(stock !== undefined && { stock: stockWas }) }, data: { stock, unitCost } });
   if (!count) throw new HttpError(409, `${old.name}: the stock just changed because of an order. Refresh and try again.`);
   res.locals.log = [
@@ -126,13 +146,17 @@ adminRoutes.put("/pages/:id", async (req, res) => {
   res.json(await prisma.page.update({ where: { id: paramId(req) }, data: s.pageInput.parse(req.body) }));
 });
 
-for (const [path, model, schema] of [
+const bySort = [{ sortOrder: "asc" }, { id: "asc" }];
+const newest = { id: "desc" };
+for (const [path, model, schema, orderBy = bySort] of [
   ["faqs", prisma.faq, s.faqInput],
   ["banners", prisma.banner, s.bannerInput],
   ["areas", prisma.deliveryArea, s.areaInput],
+  ["coupons", prisma.coupon, s.couponInput, newest],
+  ["landings", prisma.landing, s.landingInput, newest],
 ]) {
   adminRoutes.get(`/${path}`, async (_req, res) => {
-    res.json(await model.findMany({ orderBy: [{ sortOrder: "asc" }, { id: "asc" }] }));
+    res.json(await model.findMany({ orderBy }));
   });
   adminRoutes.post(`/${path}`, async (req, res) => {
     res.status(201).json(await model.create({ data: schema.parse(req.body) }));

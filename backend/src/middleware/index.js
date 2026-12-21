@@ -50,7 +50,7 @@ export function notFound() {
 }
 
 const PRISMA_ERRORS = {
-  P2002: [409, "This link name is already in use"],
+  P2002: [409, "This link name or code is already in use"],
   P2003: [409, "Other records depend on this"],
   P2025: [404, "Not found"],
 };

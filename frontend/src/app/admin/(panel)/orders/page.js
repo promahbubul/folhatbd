@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageCircle, Phone, Printer } from "lucide-react";
+import { MessageCircle, Phone, Printer, Star } from "lucide-react";
 import { useState } from "react";
 import { CustomerHistory } from "@/components/admin/customer-history";
 import { PagedList, StatusBadge, useAdmin, useSave } from "@/components/admin/shared";
@@ -36,20 +36,22 @@ function OrderCard({ order: o, riders, selected, onSelect }) {
             <input type="checkbox" checked={selected} onChange={onSelect} aria-label={`Select ${o.code}`} className="size-4 accent-primary" />
             {o.code} <StatusBadge status={o.status} labels={ORDER_STATUS} />
           </p>
-          <p className="text-sm text-muted-foreground">{dateTime(o.createdAt)}{o.utmSource && `, ${o.utmSource}`}{o.utmCampaign && ` / ${o.utmCampaign}`}</p>
+          <p className="text-sm text-muted-foreground">{dateTime(o.createdAt)}{o.utmSource && `, ${o.utmSource}`}{o.utmCampaign && ` / ${o.utmCampaign}`}{o.landing && `, /l/${o.landing}`}</p>
           <p className="pt-1 font-medium">{o.customerName}</p>
           <CustomerHistory phone={o.phone} customer={o.customer} />
           <p className="text-sm whitespace-pre-line">{o.address} ({o.area ?? ZONES[o.zone]})</p>
           {o.note && <p className="text-sm">Customer note: {o.note}</p>}
           {o.riderNote && <p className="text-sm text-destructive">Delivery problem: {o.riderNote}</p>}
-          <div className="flex gap-2 pt-1">
+          <div className="flex flex-wrap gap-2 pt-1">
             <a href={`tel:${o.phone}`} className={buttonVariants({ variant: "outline" })}><Phone /> {o.phone}</a>
             <a href={whatsappLink(o.phone, `আপনার ফলের অর্ডার ${o.code}, মোট ৳${o.total}`)} target="_blank" rel="noopener" aria-label="WhatsApp" className={buttonVariants({ variant: "outline", size: "icon" })}><MessageCircle /></a>
+            {o.status === "DELIVERED" && <a href={whatsappLink(o.phone, `আপনার অর্ডার ${o.code} কেমন লাগল? এখানে রিভিউ লিখতে পারেন: ${window.location.origin}/track?code=${o.code}`)} target="_blank" rel="noopener" className={buttonVariants({ variant: "outline" })}><Star /> Ask for a review</a>}
           </div>
         </div>
         <div className="space-y-3">
           <dl className="space-y-1 text-sm">
             {o.items.map((i) => <div key={i.id} className="flex justify-between gap-3"><dt>{i.productName}, {i.label} × {num(i.quantity)}</dt><dd>{taka(i.price * i.quantity)}</dd></div>)}
+            {o.couponCode && <div className="flex justify-between text-muted-foreground"><dt>Coupon {o.couponCode}</dt><dd>{o.discount ? taka(-o.discount) : "Free delivery"}</dd></div>}
             <div className="flex justify-between text-muted-foreground"><dt>Delivery</dt><dd>{taka(o.deliveryCharge)}</dd></div>
             <div className="flex justify-between border-t pt-1 text-base font-bold"><dt>Total</dt><dd>{taka(o.total)}</dd></div>
           </dl>

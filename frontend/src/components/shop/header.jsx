@@ -11,7 +11,7 @@ export function Header({ settings, categories }) {
     <>
       <div className="bg-footer text-sm text-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-1.5">
-          <p className="truncate">{settings.notice || `Delivery: Dhaka ${taka(settings.deliveryInsideDhaka)}, outside Dhaka ${taka(settings.deliveryOutsideDhaka)}`}</p>
+          <p className="truncate">{settings.notice || `Delivery: Dhaka ${taka(settings.deliveryInsideDhaka)}, outside Dhaka ${taka(settings.deliveryOutsideDhaka)}${settings.freeInsideDhaka ? `. Free in Dhaka from ${taka(settings.freeInsideDhaka)}` : ""}`}</p>
           {settings.phone && <a href={`tel:${settings.phone}`} className="shrink-0 hover:underline">Call {settings.phone}</a>}
         </div>
       </div>
@@ -25,7 +25,7 @@ export function Header({ settings, categories }) {
             </InputGroup>
           </Form>
           <Link href="/track" className="ml-auto hidden font-medium hover:text-primary md:block">Track order</Link>
-          <CartSheet />
+          <CartSheet settings={settings} />
         </div>
         <nav aria-label="Main menu" className="border-t">
           <div className="mx-auto flex max-w-7xl gap-6 overflow-x-auto px-4 text-[0.95rem] font-medium whitespace-nowrap">

@@ -8,10 +8,11 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { num, taka } from "@/lib/format";
 import { useCart, useCartLines } from "@/store/cart";
 
-export function CartSheet() {
+export function CartSheet({ settings }) {
   const { open, setOpen } = useCart();
   const { lines, count, subtotal, hasProblem } = useCartLines();
   const close = () => setOpen(false);
+  const toFree = settings.freeInsideDhaka ? settings.freeInsideDhaka - subtotal : null;
   return (
     <>
       <Button size="lg" className="h-10 px-3" onClick={() => setOpen(true)} aria-label={`Open cart, ${num(count)} items`}>
@@ -31,7 +32,7 @@ export function CartSheet() {
           {count > 0 && (
             <SheetFooter className="border-t">
               <p className="flex justify-between text-base font-semibold"><span>Subtotal</span><span>{taka(subtotal)}</span></p>
-              <p className="text-sm text-muted-foreground">Delivery is added at checkout.</p>
+              <p className="text-sm text-muted-foreground">{toFree === null ? "Delivery is added at checkout." : toFree > 0 ? `Add ${taka(toFree)} more for free delivery in Dhaka.` : "You get free delivery in Dhaka."}</p>
               {hasProblem ? (
                 <Button size="lg" className="h-12" disabled>Fix the stock issue first</Button>
               ) : (

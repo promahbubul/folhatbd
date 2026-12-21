@@ -46,7 +46,7 @@ function Sheet({ order: o, packing, shop }) {
         <tbody>
           {o.items.map((i) => (
             <tr key={i.id} className="border-b">
-              <td className="py-2 font-medium">{i.productName}</td><td>{i.label}</td><td className="text-right">{num(i.quantity)}</td>
+              <td className="py-2"><span className="font-medium">{i.productName}</span>{packing && i.uses && <span className="block text-sm">{i.uses.map((u) => `${u.name} ${num(u.quantity)}`).join(", ")}</span>}</td><td>{i.label}</td><td className="text-right">{num(i.quantity)}</td>
               {packing ? <td><span className="ml-auto block size-5 border border-black" /></td> : <><td className="text-right">{taka(i.price)}</td><td className="text-right">{taka(i.price * i.quantity)}</td></>}
             </tr>
           ))}
@@ -57,6 +57,7 @@ function Sheet({ order: o, packing, shop }) {
       ) : (
         <dl className="ml-auto w-56 space-y-1">
           <div className="flex justify-between"><dt>Subtotal</dt><dd>{taka(o.subtotal)}</dd></div>
+          {o.discount > 0 && <div className="flex justify-between"><dt>Discount</dt><dd>{taka(-o.discount)}</dd></div>}
           <div className="flex justify-between"><dt>Delivery</dt><dd>{taka(o.deliveryCharge)}</dd></div>
           <div className="flex justify-between border-t border-black pt-1 text-lg font-bold"><dt>Total</dt><dd>{taka(o.total)}</dd></div>
         </dl>

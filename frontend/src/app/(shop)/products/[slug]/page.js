@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { TrackView } from "@/components/shop/meta-pixel";
 import { ProductGrid } from "@/components/shop/product-card";
-import { Gallery, PurchasePanel } from "@/components/shop/product-detail";
+import { Contents, Gallery, PurchasePanel } from "@/components/shop/product-detail";
+import { RatingLine, ReviewList } from "@/components/shop/reviews";
 import { get, SITE_URL } from "@/lib/server-api";
 
 const load = async (params) => get(`/products/${encodeURIComponent(decodeURIComponent((await params).slug))}`);
@@ -32,6 +33,8 @@ export default async function ProductPage({ params }) {
     name: product.name,
     description: product.description ?? undefined,
     image: product.images.map((i) => SITE_URL + i.url),
+    // আসল রিভিউ থাকলেই শুধু রেটিং যায়
+    ...(product.reviews.count > 0 && { aggregateRating: { "@type": "AggregateRating", ratingValue: product.reviews.average, reviewCount: product.reviews.count } }),
     offers: product.variants.map((v) => ({
       "@type": "Offer",
       name: v.label,
@@ -50,8 +53,10 @@ export default async function ProductPage({ params }) {
         <div className="space-y-6">
           <div>
             <h1 className="text-2xl font-bold sm:text-3xl">{product.name}</h1>
+            <RatingLine reviews={product.reviews} href="#reviews" />
           </div>
           <PurchasePanel product={product} settings={settings} />
+          <Contents product={product} />
           {facts.length > 0 && (
             <dl className="divide-y border-y">
               {facts.map(([label, value]) => <div key={label} className="flex gap-4 py-2.5"><dt className="w-24 shrink-0 text-muted-foreground">{label}</dt><dd>{value}</dd></div>)}
@@ -66,6 +71,7 @@ export default async function ProductPage({ params }) {
           )}
         </div>
       </div>
+      <ReviewList reviews={product.reviews} />
       {related.length > 0 && (
         <section className="space-y-4">
           <h2 className="text-xl font-bold">More from {product.category.name}</h2>

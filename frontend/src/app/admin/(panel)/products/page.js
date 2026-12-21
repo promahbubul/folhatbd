@@ -3,7 +3,7 @@
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { ProductForm } from "@/components/admin/product-form";
-import { ConfirmDelete, Loadable, useAdmin, useSave } from "@/components/admin/shared";
+import { comboStock, ConfirmDelete, Loadable, useAdmin, useSave } from "@/components/admin/shared";
 import { FruitImage } from "@/components/shop/fruit-image";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -33,7 +33,7 @@ export default function Products() {
                   </TableCell>
                   <TableCell>{p.category.name}</TableCell>
                   <TableCell>{p.variants[0] && `${taka(p.variants[0].price)} / ${p.variants[0].label}`}</TableCell>
-                  <TableCell>{qty(p.stock, p.unit)}</TableCell>
+                  <TableCell>{p.components.length ? <>{comboStock(p) === null ? "Any" : qty(comboStock(p), p.unit)}<br /><span className="text-sm text-muted-foreground">from its fruits</span></> : qty(p.stock, p.unit)}</TableCell>
                   <TableCell><Badge variant={p.isActive ? "secondary" : "outline"}>{p.isActive ? "Live" : "Hidden"}</Badge></TableCell>
                   <TableCell className="text-right">
                     <Button variant="ghost" size="icon-lg" aria-label={`Edit ${p.name}`} onClick={() => setEditing(p)}><Pencil /></Button>
@@ -48,7 +48,7 @@ export default function Products() {
       <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader><DialogTitle>{editing === "new" ? "New fruit" : "Edit fruit"}</DialogTitle></DialogHeader>
-          {editing && <ProductForm product={editing === "new" ? null : editing} categories={categories.data ?? []} onDone={() => setEditing(null)} />}
+          {editing && <ProductForm product={editing === "new" ? null : editing} categories={categories.data ?? []} products={query.data} onDone={() => setEditing(null)} />}
         </DialogContent>
       </Dialog>
       <ConfirmDelete target={deleting} onClose={() => setDeleting(null)} onConfirm={remove.mutate} />

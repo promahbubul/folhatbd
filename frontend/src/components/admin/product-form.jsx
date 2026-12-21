@@ -1,10 +1,10 @@
 "use client";
 
 import { Plus, Trash2, X } from "lucide-react";
-import { Controller, useFieldArray, useForm } from "react-hook-form";
+import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { ImageInput } from "@/components/admin/image-input";
 import { useSave } from "@/components/admin/shared";
-import { OptionSelect, SwitchField, TextField } from "@/components/form-fields";
+import { OptionSelect, SelectField, SwitchField, TextField } from "@/components/form-fields";
 import { FruitImage } from "@/components/shop/fruit-image";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -32,11 +32,34 @@ function ImagesField({ value, onChange }) {
   );
 }
 
-export function ProductForm({ product, categories, onDone }) {
+function ComboFields({ control, product, products }) {
+  const { fields, append, remove } = useFieldArray({ control, name: "components", keyName: "key" });
+  const rows = useWatch({ control, name: "components" });
+  // কম্বোর ভেতরে শুধু একক ফল যায়
+  const fruits = products.filter((p) => p.id !== product?.id && !p.components.length);
+  const options = Object.fromEntries(fruits.map((p) => [p.id, p.name]));
+  const unitOf = (id) => fruits.find((p) => p.id === Number(id))?.unit;
+  return (
+    <fieldset className="space-y-3">
+      <legend className="font-medium">Combo (optional)</legend>
+      <p className="text-sm text-muted-foreground">Add the fruits that go into one pack of size 1. Then stock and cost come from those fruits, and the stock and cost of this pack itself are not used.</p>
+      {fields.map((f, i) => (
+        <div key={f.key} className="grid grid-cols-[1fr_7rem_auto] items-end gap-2">
+          <SelectField control={control} name={`components.${i}.componentId`} label="Fruit" options={options} placeholder="Choose a fruit" />
+          <TextField control={control} name={`components.${i}.quantity`} label={`Amount${unitOf(rows[i]?.componentId) ? ` (${unitOf(rows[i].componentId)})` : ""}`} type="number" inputMode="decimal" min="0.001" step="0.001" required />
+          <Button type="button" variant="ghost" size="icon" aria-label="Remove this fruit from the combo" onClick={() => remove(i)}><Trash2 /></Button>
+        </div>
+      ))}
+      <Button type="button" variant="outline" onClick={() => append({ componentId: "", quantity: 1 })}><Plus /> Add fruit to combo</Button>
+    </fieldset>
+  );
+}
+
+export function ProductForm({ product, categories, products, onDone }) {
   const { control, handleSubmit } = useForm({
     defaultValues: product
-      ? { ...product, images: product.images.map((i) => i.url), variants: product.variants.map((v) => ({ ...v, size: Number(v.size) })) }
-      : { name: "", slug: "", origin: "", description: "", storageTips: "", taste: "", season: "", categoryId: categories[0]?.id, unit: "কেজি", stock: 0, unitCost: 0, preorder: false, isActive: true, isFeatured: false, images: [], variants: [emptyVariant] },
+      ? { ...product, images: product.images.map((i) => i.url), variants: product.variants.map((v) => ({ ...v, size: Number(v.size) })), components: product.components.map((c) => ({ componentId: String(c.componentId), quantity: Number(c.quantity) })) }
+      : { name: "", slug: "", origin: "", description: "", storageTips: "", taste: "", season: "", categoryId: categories[0]?.id, unit: "কেজি", stock: 0, unitCost: 0, preorder: false, isActive: true, isFeatured: false, images: [], variants: [emptyVariant], components: [] },
   });
   // keyName না বদলালে useFieldArray আমাদের variant id মুছে দিত
   const { fields, append, remove } = useFieldArray({ control, name: "variants", keyName: "key" });
@@ -92,6 +115,7 @@ export function ProductForm({ product, categories, onDone }) {
           ))}
           <Button type="button" variant="outline" onClick={() => append({ ...emptyVariant, label: "" })}><Plus /> Add pack</Button>
         </fieldset>
+        <ComboFields control={control} product={product} products={products} />
         <Controller control={control} name="images" render={({ field }) => <ImagesField value={field.value} onChange={field.onChange} />} />
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField control={control} name="taste" label="Taste" placeholder="মিষ্টি ও রসালো" />

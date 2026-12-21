@@ -26,7 +26,7 @@ businessRoutes.post("/purchases", async (req, res) => {
   const { items, ...data } = s.purchaseInput.parse(req.body);
   const total = items.reduce((sum, i) => sum + i.total, 0);
   const purchase = await prisma.$transaction(async (tx) => {
-    const products = await tx.product.findMany({ where: { id: { in: items.map((i) => i.productId) } } });
+    const products = await tx.product.findMany({ where: { id: { in: items.map((i) => i.productId) }, components: { none: {} } } });
     const rows = [];
     for (const i of items.toSorted((a, b) => a.productId - b.productId)) {
       const p = products.find((x) => x.id === i.productId);
@@ -114,7 +114,7 @@ businessRoutes.get("/report", async (req, res) => {
   const add = (rows, key) => rows.reduce((n, r) => n + (r[key] ?? 0), 0);
   const rows = [...fruits.values()].map((r) => ({ ...r, quantity: Math.round(r.quantity * 1000) / 1000, profit: r.sales - r.cost - r.waste }));
   const costs = Object.fromEntries(expenses.map((e) => [e.category, e._sum.amount]));
-  const income = { fruit: add(orders, "subtotal"), delivery: add(orders, "deliveryCharge"), custom: add(customOrders, "quotedPrice") };
+  const income = { fruit: add(orders, "subtotal"), delivery: add(orders, "deliveryCharge"), custom: add(customOrders, "quotedPrice"), discount: -add(orders, "discount") };
   const spent = { fruit: add(rows, "cost"), custom: add(customOrders, "cost"), waste: add(wastes, "cost"), ...costs };
   const total = (o) => Object.values(o).reduce((a, b) => a + b, 0);
   res.json({
@@ -127,6 +127,62 @@ businessRoutes.get("/report", async (req, res) => {
     missingCost: orders.flatMap((o) => o.items).filter((i) => !i.costPrice).length + customOrders.filter((o) => o.cost == null).length,
     fruits: rows.sort((a, b) => b.profit - a.profit),
   });
+});
+
+// ---------- কোন অ্যাডে কত লাভ ----------
+// যেদিন অর্ডার এসেছে সেই দিন ধরে, কারণ অ্যাডের খরচও সেই দিনের
+businessRoutes.get("/ads", async (req, res) => {
+  const { from, to } = s.reportQuery.parse(req.query);
+  const [orders, spends] = await Promise.all([
+    prisma.order.findMany({
+      where: { createdAt: { gte: dayStart(from), lt: dayStart(addDays(to, 1)) } },
+      select: {
+        status: true, subtotal: true, discount: true, utmSource: true, utmCampaign: true, landing: true,
+        items: { select: { price: true, costPrice: true, quantity: true } },
+      },
+    }),
+    prisma.expense.groupBy({ by: ["campaign"], where: { category: "ADS", date: { gte: new Date(from), lte: new Date(to) } }, _sum: { amount: true } }),
+  ]);
+
+  const group = (rows, key, base) => {
+    if (!rows.has(key)) rows.set(key, { ...base, placed: 0, open: 0, cancelled: 0, delivered: 0, sales: 0, profit: 0, spend: 0 });
+    return rows.get(key);
+  };
+  const count = (row, o) => {
+    row.placed += 1;
+    if (o.status === "CANCELLED") row.cancelled += 1;
+    else if (o.status !== "DELIVERED") row.open += 1;
+    else {
+      row.delivered += 1;
+      row.sales += o.subtotal - o.discount;
+      row.profit += o.items.reduce((n, i) => n + (i.price - i.costPrice) * i.quantity, 0) - o.discount;
+    }
+  };
+  const byName = (name) => `campaign:${name.trim().toLowerCase()}`;
+  const campaigns = new Map();
+  const landings = new Map();
+  for (const o of orders) {
+    const { utmCampaign: campaign, utmSource: source } = o;
+    count(group(campaigns, campaign ? byName(campaign) : `source:${source ?? ""}`, { campaign, source }), o);
+    if (o.landing) count(group(landings, o.landing, { landing: o.landing }), o);
+  }
+  let unmatchedSpend = 0;
+  for (const { campaign, _sum } of spends) {
+    if (campaign) group(campaigns, byName(campaign), { campaign, source: null }).spend += _sum.amount;
+    else unmatchedSpend += _sum.amount;
+  }
+  const list = (rows) => [...rows.values()].map((r) => ({ ...r, net: r.profit - r.spend })).sort((a, b) => b.net - a.net || b.placed - a.placed);
+  res.json({ campaigns: list(campaigns), landings: list(landings), unmatchedSpend });
+});
+// খরচ লেখার সময় নাম বেছে নেওয়ার জন্য
+businessRoutes.get("/campaigns", async (_req, res) => {
+  const rows = await prisma.order.findMany({
+    where: { utmCampaign: { not: null } },
+    distinct: ["utmCampaign"],
+    select: { utmCampaign: true },
+    orderBy: { utmCampaign: "asc" },
+  });
+  res.json(rows.map((r) => r.utmCampaign));
 });
 
 // ---------- কর্মচারী ----------

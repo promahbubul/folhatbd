@@ -27,6 +27,9 @@ const quantity = z.coerce.number("Enter a quantity").min(0.001, "Enter a quantit
 export const id = z.coerce.number().int().positive();
 
 // ---------- ক্রেতা ----------
+const couponCode = z.string("Enter a coupon code").trim().toUpperCase().regex(/^[A-Z0-9-]{3,30}$/, "This coupon code isn't valid");
+export const couponCheck = z.object({ code: couponCode, phone: phone.nullish().catch(null) });
+
 export const orderInput = z.object({
   customerName: name,
   phone,
@@ -45,6 +48,8 @@ export const orderInput = z.object({
     .max(50),
   utmSource: optional(190),
   utmCampaign: optional(190),
+  landing: optional(190),
+  coupon: couponCode.nullish(),
   fbp: optional(200),
   fbc: optional(500),
 });
@@ -59,6 +64,25 @@ export const customOrderInput = z.object({
 export const messageInput = z.object({ name, phone, body: text(2000).min(5, "Write your message") });
 
 export const trackInput = z.object({ code: text(20).toUpperCase(), phone });
+
+export const reviewInput = z.object({
+  code: text(20).toUpperCase(),
+  phone,
+  productId: id,
+  name: text(60).min(2, "Enter your name"),
+  rating: z.number("Choose a rating").int().min(1, "Choose a rating").max(5),
+  body: optional(1000),
+});
+
+export const leadInput = z.object({
+  phone,
+  name: optional(100),
+  address: optional(500),
+  items: z.array(z.object({ variantId: id, quantity: z.number().int().min(1).max(100) })).min(1).max(50),
+  utmSource: optional(190),
+  utmCampaign: optional(190),
+  landing: optional(190),
+});
 
 export const productQuery = z.object({
   category: text(190).optional(),
@@ -109,6 +133,12 @@ export const productInput = z.object({
   isActive: z.boolean().default(true),
   isFeatured: z.boolean().default(false),
   images: z.array(z.string().regex(/^\/uploads\/[\w-]+\.webp$/)).max(8).default([]),
+  // কম্বো হলে এক প্যাকে যা যা যায়
+  components: z
+    .array(z.object({ componentId: id, quantity }))
+    .max(20)
+    .refine((rows) => new Set(rows.map((r) => r.componentId)).size === rows.length, "Add each fruit to the combo only once")
+    .default([]),
   variants: z
     .array(
       z.object({
@@ -158,6 +188,8 @@ export const settingInput = z.object({
   timeInsideDhaka: text(100),
   timeOutsideDhaka: text(100),
   deliverySlots: text(1000).default(""),
+  freeInsideDhaka: optionalMoney,
+  freeOutsideDhaka: optionalMoney,
 });
 
 export const pageInput = z.object({
@@ -203,6 +235,7 @@ export const expenseInput = z.object({
   category: z.enum(["ADS", "DELIVERY", "PACKAGING", "STAFF", "OTHER"], "Choose a type"),
   amount: money.min(1, "Enter an amount"),
   note: optional(190),
+  campaign: optional(190),
 });
 export const areaInput = z.object({
   name: text(100).min(1, "Enter a name"),
@@ -216,6 +249,41 @@ export const reportQuery = z
   .refine((v) => v.from <= v.to, "The start date must be before the end date")
   .refine((v) => Date.parse(v.to) - Date.parse(v.from) <= 366 * 86_400_000, "Choose a period of up to one year");
 export const buyingQuery = z.object({ until: day.optional() });
+
+// ---------- বিক্রি বাড়ানো ----------
+const blank = z.literal("").transform(() => null);
+const optionalDate = z.union([blank, z.null(), date]).default(null);
+const optionalCount = z.union([blank, z.null(), z.coerce.number().int().min(1).max(1_000_000)]).default(null);
+export const couponInput = z
+  .object({
+    code: couponCode,
+    type: z.enum(["PERCENT", "FIXED", "FREE_DELIVERY"], "Choose a type"),
+    value: money.default(0),
+    minOrder: money.default(0),
+    maxDiscount: optionalMoney,
+    usageLimit: optionalCount,
+    oncePerPhone: z.boolean().default(true),
+    startsOn: optionalDate,
+    endsOn: optionalDate,
+    isActive: z.boolean().default(true),
+  })
+  .refine((c) => c.type !== "PERCENT" || (c.value >= 1 && c.value <= 100), { path: ["value"], message: "Enter a percentage from 1 to 100" })
+  .refine((c) => c.type !== "FIXED" || c.value >= 1, { path: ["value"], message: "Enter an amount" })
+  .refine((c) => !c.startsOn || !c.endsOn || c.startsOn <= c.endsOn, { path: ["endsOn"], message: "The end date must be after the start date" });
+
+export const landingInput = z.object({
+  slug,
+  title: text(150).min(1, "Enter a title"),
+  subtitle: optional(500),
+  image: z.union([blank, z.null(), z.string().regex(/^\/uploads\/[\w-]+\.webp$/, "Choose a photo")]).default(null),
+  body: optional(20_000),
+  productId: z.coerce.number("Choose a fruit").int().positive("Choose a fruit"),
+  isActive: z.boolean().default(true),
+});
+const reviewStatus = z.enum(["PENDING", "APPROVED", "HIDDEN"]);
+export const reviewQuery = z.object({ page, status: reviewStatus.optional() });
+export const reviewPatch = z.object({ status: reviewStatus });
+export const leadPatch = z.object({ isCalled: z.boolean() });
 
 // ---------- কর্মচারী ও ডেলিভারি ----------
 const role = z.enum(["owner", "manager", "rider"], "Choose a role");

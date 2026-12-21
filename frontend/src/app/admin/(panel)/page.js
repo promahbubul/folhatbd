@@ -39,18 +39,20 @@ export default function Dashboard() {
     <Loadable query={query}>
       {(s) => (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat label="New orders" value={num(s.newOrders)} note="Waiting to be confirmed" href="/admin/orders" />
             <Stat label="New custom orders" value={num(s.newCustomOrders)} note="Waiting for a price" href="/admin/custom-orders" />
             <Stat label="Unread messages" value={num(s.unreadMessages)} note="From the contact page" href="/admin/messages" />
+            <Stat label="Unfinished orders" value={num(s.openLeads)} note="Not called yet" href="/admin/leads" />
+            <Stat label="New reviews" value={num(s.newReviews)} note="Waiting for your check" href="/admin/reviews" />
             <Stat label="Orders today" value={num(s.ordersToday)} note="Without cancelled orders" />
             {s.month && <Stat label="Sales, 30 days" value={taka(s.month.sales)} note={`${taka(s.today.sales)} delivered today`} />}
-            {s.month && <Stat label="Profit on fruit, 30 days" value={taka(s.month.profit)} note="Before wastage and expenses. See the full report." href="/admin/report" />}
+            {s.month && <Stat label="Profit on fruit, 30 days" value={taka(s.month.profit)} note="Before wastage and expenses" href="/admin/report" />}
           </div>
           {s.chart && <Card>
             <CardHeader>
               <CardTitle>Daily sales, last 30 days</CardTitle>
-              <CardDescription>By delivery date, without delivery charge</CardDescription>
+              <CardDescription>By delivery date, after coupon discounts, without delivery charge</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="h-64">
