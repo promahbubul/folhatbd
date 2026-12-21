@@ -44,6 +44,8 @@ export const customOrderInput = z.object({
   details: text(2000).min(5, "Tell us which fruits and how much"),
 });
 
+export const messageInput = z.object({ name, phone, body: text(2000).min(5, "Write your message") });
+
 export const trackInput = z.object({ code: text(20).toUpperCase(), phone });
 
 export const productQuery = z.object({
@@ -51,6 +53,7 @@ export const productQuery = z.object({
   q: text(100).optional(),
   sort: z.enum(["new", "price-asc", "price-desc"]).catch("new"),
   featured: z.stringbool().optional(),
+  offers: z.stringbool().optional(),
 });
 
 // ---------- অ্যাডমিন ----------
@@ -81,6 +84,8 @@ export const productInput = z.object({
   origin: optional(150),
   description: optional(5000),
   storageTips: optional(2000),
+  taste: optional(190),
+  season: optional(190),
   categoryId: id,
   isActive: z.boolean().default(true),
   isFeatured: z.boolean().default(false),
@@ -121,4 +126,35 @@ export const settingInput = z.object({
   deliveryInsideDhaka: money,
   deliveryOutsideDhaka: money,
   notice: optional(500),
+  address: optional(500),
+  facebookUrl: z.union([z.literal("").transform(() => null), z.null(), z.url({ protocol: /^https$/, error: "Enter a full https:// link" })]),
+  timeInsideDhaka: text(100),
+  timeOutsideDhaka: text(100),
 });
+
+export const pageInput = z.object({
+  title: text(150).min(1, "Enter a title"),
+  description: optional(300),
+  body: text(30_000).min(1, "Enter the page text"),
+  isActive: z.boolean(),
+});
+
+export const faqInput = z.object({
+  question: text(300).min(1, "Enter a question"),
+  answer: text(3000).min(1, "Enter an answer"),
+  sortOrder: z.coerce.number().int().default(0),
+  isActive: z.boolean().default(true),
+});
+
+export const bannerInput = z.object({
+  title: text(150).min(1, "Enter a title"),
+  subtitle: optional(190),
+  buttonText: text(40).min(1, "Enter the button text"),
+  link: text(190).regex(/^\/(?!\/)/, "Links must start with /"),
+  image: z.string("Choose a photo").regex(/^\/uploads\/[\w-]+\.webp$/, "Choose a photo"),
+  sortOrder: z.coerce.number().int().default(0),
+  isActive: z.boolean().default(true),
+});
+
+export const blockInput = z.object({ phone, reason: optional(190) });
+export const messageQuery = z.object({ page });

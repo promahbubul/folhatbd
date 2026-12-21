@@ -39,9 +39,11 @@ export default function Dashboard() {
     <Loadable query={query}>
       {(s) => (
         <>
-          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
             <Stat label="New orders" value={num(s.newOrders)} note="Waiting to be confirmed" href="/admin/orders" />
             <Stat label="New custom orders" value={num(s.newCustomOrders)} note="Waiting for a price" href="/admin/custom-orders" />
+            <Stat label="Unread messages" value={num(s.unreadMessages)} note="From the contact page" href="/admin/messages" />
+            <Stat label="Orders today" value={num(s.today.orders)} note="Without cancelled orders" />
             <Stat label="Sales, 30 days" value={taka(s.month.sales)} note={`${taka(s.today.sales)} from today's orders`} />
             <Stat label="Profit, 30 days" value={taka(s.month.profit)} note={`${taka(s.today.profit)} from today's orders`} />
           </div>

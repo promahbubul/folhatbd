@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, LayoutDashboard, LogOut, NotebookPen, Package, Settings, ShoppingBasket, Tags, TrendingUp } from "lucide-react";
+import { CircleHelp, ExternalLink, FileText, Images, LayoutDashboard, LogOut, Mail, NotebookPen, Package, Settings, ShoppingBasket, Tags, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -12,9 +12,13 @@ const links = [
   ["/admin", "Dashboard", LayoutDashboard],
   ["/admin/orders", "Orders", ShoppingBasket],
   ["/admin/custom-orders", "Custom orders", NotebookPen],
+  ["/admin/messages", "Messages", Mail],
   ["/admin/prices", "Daily rates", TrendingUp],
   ["/admin/products", "Fruits", Package],
   ["/admin/categories", "Categories", Tags],
+  ["/admin/banners", "Banners", Images],
+  ["/admin/pages", "Pages", FileText],
+  ["/admin/faqs", "FAQ", CircleHelp],
   ["/admin/settings", "Settings", Settings],
 ];
 

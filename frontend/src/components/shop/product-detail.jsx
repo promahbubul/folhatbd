@@ -1,5 +1,6 @@
 "use client";
 
+import { Banknote, Truck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useAddToCart } from "@/components/shop/add-button";
@@ -30,13 +31,17 @@ export function Gallery({ product }) {
   );
 }
 
-export function PurchasePanel({ product }) {
+export function PurchasePanel({ product, settings }) {
   const router = useRouter();
   const add = useAddToCart();
   const [variantId, setVariantId] = useState((product.variants.find((v) => v.stock > 0) ?? product.variants[0]).id);
   const [quantity, setQuantity] = useState(1);
   const variant = product.variants.find((v) => v.id === variantId) ?? product.variants[0];
   const soldOut = variant.stock < 1;
+  const buyNow = () => {
+    add(product, variant, quantity, { openCart: false });
+    router.push("/checkout");
+  };
 
   return (
     <div className="space-y-5">
@@ -57,9 +62,16 @@ export function PurchasePanel({ product }) {
       </div>
       <div className="grid grid-cols-2 gap-3">
         <Button size="lg" variant="outline" className="h-12 text-base" disabled={soldOut} onClick={() => add(product, variant, quantity)}>Add to cart</Button>
-        <Button size="lg" className="h-12 text-base" disabled={soldOut} onClick={() => { add(product, variant, quantity, { openCart: false }); router.push("/checkout"); }}>Buy now</Button>
+        <Button size="lg" className="h-12 text-base" disabled={soldOut} onClick={buyNow}>Buy now</Button>
       </div>
-      <p className="text-sm text-muted-foreground">Cash on delivery.</p>
+      <ul className="space-y-1.5 text-sm text-muted-foreground">
+        <li className="flex gap-2"><Truck className="mt-0.5 size-4 shrink-0" /> Dhaka {taka(settings.deliveryInsideDhaka)}{settings.timeInsideDhaka && `, ${settings.timeInsideDhaka}`}. Outside Dhaka {taka(settings.deliveryOutsideDhaka)}{settings.timeOutsideDhaka && `, ${settings.timeOutsideDhaka}`}.</li>
+        <li className="flex gap-2"><Banknote className="mt-0.5 size-4 shrink-0" /> Cash on delivery</li>
+      </ul>
+      <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-4 border-t bg-background px-4 py-2.5 md:hidden">
+        <div className="min-w-0 flex-1 leading-tight"><p className="truncate text-sm text-muted-foreground">{variant.label} × {quantity}</p><p className="text-lg font-bold">{taka(variant.price * quantity)}</p></div>
+        <Button size="lg" className="h-11 px-8 text-base" disabled={soldOut} onClick={buyNow}>{soldOut ? "Out of stock" : "Buy now"}</Button>
+      </div>
     </div>
   );
 }

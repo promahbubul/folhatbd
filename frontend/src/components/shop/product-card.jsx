@@ -3,8 +3,11 @@ import { AddButton } from "@/components/shop/add-button";
 import { FruitImage } from "@/components/shop/fruit-image";
 import { Price } from "@/components/shop/price";
 
-export function ProductCard({ product }) {
-  const variant = product.variants.find((v) => v.stock > 0) ?? product.variants[0];
+const isOffer = (v) => v.stock > 0 && v.comparePrice > v.price;
+
+// offer দিলে ছাড় চলা ওজনটাই কার্ডে দেখায়
+export function ProductCard({ product, offer }) {
+  const variant = (offer && product.variants.find(isOffer)) || (product.variants.find((v) => v.stock > 0) ?? product.variants[0]);
   const off = variant.comparePrice > variant.price ? variant.comparePrice - variant.price : 0;
   return (
     <article className="group relative flex flex-col">
@@ -22,10 +25,10 @@ export function ProductCard({ product }) {
   );
 }
 
-export function ProductGrid({ products }) {
+export function ProductGrid({ products, offer }) {
   return (
     <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 lg:gap-x-6">
-      {products.map((p) => <ProductCard key={p.id} product={p} />)}
+      {products.map((p) => <ProductCard key={p.id} product={p} offer={offer} />)}
     </div>
   );
 }

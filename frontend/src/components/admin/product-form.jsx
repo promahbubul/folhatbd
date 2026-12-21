@@ -1,39 +1,19 @@
 "use client";
 
 import { Plus, Trash2, X } from "lucide-react";
-import { useState } from "react";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
-import { toast } from "sonner";
+import { ImageInput } from "@/components/admin/image-input";
 import { useSave } from "@/components/admin/shared";
 import { OptionSelect, SwitchField, TextField } from "@/components/form-fields";
 import { FruitImage } from "@/components/shop/fruit-image";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/lib/api";
 
 const emptyVariant = { label: "১ কেজি", price: "", comparePrice: "", costPrice: "", stock: "", isActive: true };
 
 function ImagesField({ value, onChange }) {
-  const [uploading, setUploading] = useState(false);
-  const upload = async (e) => {
-    const files = [...e.target.files].slice(0, 8 - value.length);
-    e.target.value = "";
-    setUploading(true);
-    const urls = [];
-    try {
-      for (const file of files) {
-        const body = new FormData();
-        body.append("image", file);
-        urls.push((await api.post("/admin/uploads", body)).url);
-      }
-    } catch (err) {
-      toast.error(err.message);
-    }
-    onChange([...value, ...urls]);
-    setUploading(false);
-  };
   return (
     <Field>
       <FieldLabel htmlFor="images">Photos (the first one shows in lists)</FieldLabel>
@@ -47,8 +27,7 @@ function ImagesField({ value, onChange }) {
           ))}
         </div>
       )}
-      <Input id="images" type="file" accept="image/*" multiple disabled={uploading || value.length >= 8} onChange={upload} />
-      {uploading && <p className="flex items-center gap-2 text-sm"><Spinner /> Uploading</p>}
+      <ImageInput id="images" max={8 - value.length} onUploaded={(urls) => onChange([...value, ...urls])} />
     </Field>
   );
 }
@@ -57,7 +36,7 @@ export function ProductForm({ product, categories, onDone }) {
   const { control, handleSubmit } = useForm({
     defaultValues: product
       ? { ...product, images: product.images.map((i) => i.url) }
-      : { name: "", slug: "", origin: "", description: "", storageTips: "", categoryId: categories[0]?.id, isActive: true, isFeatured: false, images: [], variants: [emptyVariant] },
+      : { name: "", slug: "", origin: "", description: "", storageTips: "", taste: "", season: "", categoryId: categories[0]?.id, isActive: true, isFeatured: false, images: [], variants: [emptyVariant] },
   });
   // keyName না বদলালে useFieldArray আমাদের variant id মুছে দিত
   const { fields, append, remove } = useFieldArray({ control, name: "variants", keyName: "key" });
@@ -107,6 +86,10 @@ export function ProductForm({ product, categories, onDone }) {
           <Button type="button" variant="outline" onClick={() => append({ ...emptyVariant, label: "" })}><Plus /> Add weight</Button>
         </fieldset>
         <Controller control={control} name="images" render={({ field }) => <ImagesField value={field.value} onChange={field.onChange} />} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextField control={control} name="taste" label="Taste" placeholder="মিষ্টি ও রসালো" />
+          <TextField control={control} name="season" label="Season" placeholder="মে থেকে জুলাই" />
+        </div>
         <TextField control={control} name="description" label="Description" multiline rows={3} />
         <TextField control={control} name="storageTips" label="Storage" multiline rows={2} />
         <SwitchField control={control} name="isActive" label="Show on site" />

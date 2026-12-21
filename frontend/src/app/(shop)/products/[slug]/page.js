@@ -23,6 +23,8 @@ export async function generateMetadata({ params }) {
 export default async function ProductPage({ params }) {
   const product = await load(params);
   if (!product) notFound();
+  const settings = await get("/settings");
+  const facts = [["Origin", product.origin], ["Taste", product.taste], ["Season", product.season]].filter(([, v]) => v);
   const related = (await get(`/products?category=${product.category.slug}`)).filter((p) => p.id !== product.id).slice(0, 4);
   const jsonLd = {
     "@context": "https://schema.org",
@@ -48,12 +50,16 @@ export default async function ProductPage({ params }) {
         <div className="space-y-6">
           <div>
             <h1 className="text-2xl font-bold sm:text-3xl">{product.name}</h1>
-            {product.origin && <p className="mt-1 text-muted-foreground">Origin: {product.origin}</p>}
           </div>
-          <PurchasePanel product={product} />
+          <PurchasePanel product={product} settings={settings} />
+          {facts.length > 0 && (
+            <dl className="divide-y border-y">
+              {facts.map(([label, value]) => <div key={label} className="flex gap-4 py-2.5"><dt className="w-24 shrink-0 text-muted-foreground">{label}</dt><dd>{value}</dd></div>)}
+            </dl>
+          )}
           {product.description && <p className="max-w-prose whitespace-pre-line">{product.description}</p>}
           {product.storageTips && (
-            <div className="max-w-prose space-y-1 border-t pt-4">
+            <div className="max-w-prose space-y-1">
               <h2 className="font-semibold">Storage</h2>
               <p className="whitespace-pre-line text-muted-foreground">{product.storageTips}</p>
             </div>

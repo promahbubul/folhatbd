@@ -25,3 +25,5 @@ export const customOrderSchema = z.object({
 });
 
 export const trackSchema = z.object({ code: z.string().trim().min(5, "Enter your order code"), phone });
+
+export const messageSchema = z.object({ name, phone, body: z.string().trim().min(5, "Write your message").max(2000) });

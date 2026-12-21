@@ -90,6 +90,8 @@ model Product {
   origin      String?
   description String?        @db.Text
   storageTips String?        @db.Text
+  taste       String?
+  season      String?
   isActive    Boolean        @default(true)
   isFeatured  Boolean        @default(false)
   createdAt   DateTime       @default(now())
@@ -223,6 +225,67 @@ model Setting {
   deliveryInsideDhaka  Int    @default(80)
   deliveryOutsideDhaka Int    @default(150)
   notice               String? @db.Text
+  address              String? @db.Text
+  facebookUrl          String? @db.Text
+  timeInsideDhaka      String  @default("")
+  timeOutsideDhaka     String  @default("")
 
   @@map("settings")
+}
+
+// ---------- সাইটের লেখা ----------
+model Page {
+  id          Int      @id @default(autoincrement())
+  slug        String   @unique
+  title       String
+  description String?  @db.Text
+  body        String   @db.Text // Markdown
+  isActive    Boolean  @default(true)
+  updatedAt   DateTime @updatedAt
+
+  @@map("pages")
+}
+
+model Faq {
+  id        Int     @id @default(autoincrement())
+  question  String  @db.Text
+  answer    String  @db.Text
+  sortOrder Int     @default(0)
+  isActive  Boolean @default(true)
+
+  @@map("faqs")
+}
+
+model Banner {
+  id         Int     @id @default(autoincrement())
+  title      String
+  subtitle   String?
+  buttonText String  @default("Shop now")
+  link       String  @default("/products")
+  image      String
+  sortOrder  Int     @default(0)
+  isActive   Boolean @default(true)
+
+  @@map("banners")
+}
+
+model Message {
+  id        Int      @id @default(autoincrement())
+  name      String
+  phone     String   @db.VarChar(20)
+  body      String   @db.Text
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([isRead, createdAt])
+  @@map("messages")
+}
+
+// ভুয়া অর্ডার দেওয়া নম্বর
+model BlockedPhone {
+  phone     String   @id @db.VarChar(20)
+  reason    String?
+  createdAt DateTime @default(now())
+
+  @@map("blocked_phones")
 }

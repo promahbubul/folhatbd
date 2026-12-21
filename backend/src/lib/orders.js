@@ -10,7 +10,13 @@ async function takeStock(tx, variantId, quantity, name) {
   if (!count) throw new HttpError(409, `Sorry, we don't have that much "${name}" in stock`);
 }
 
+export async function assertNotBlocked(phone) {
+  if (await prisma.blockedPhone.findUnique({ where: { phone } }))
+    throw new HttpError(403, "We can't take online orders from this number. Please contact us.");
+}
+
 export async function createOrder({ items, customerName, phone, address, zone, note, utmSource, utmCampaign }) {
+  await assertNotBlocked(phone);
   const settings = await getSettings();
   const quantities = new Map();
   for (const i of items) quantities.set(i.variantId, (quantities.get(i.variantId) ?? 0) + i.quantity);

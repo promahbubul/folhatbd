@@ -2,6 +2,7 @@
 
 import { MessageCircle, Phone } from "lucide-react";
 import { useState } from "react";
+import { CustomerHistory } from "@/components/admin/customer-history";
 import { PagedList, StatusBadge, useSave } from "@/components/admin/shared";
 import { OptionSelect } from "@/components/form-fields";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -28,6 +29,7 @@ function CustomOrderCard({ order: o }) {
           <p className="flex items-center gap-2 font-semibold">{o.code} <StatusBadge status={o.status} labels={CUSTOM_STATUS} /></p>
           <p className="text-sm text-muted-foreground">{dateTime(o.createdAt)}</p>
           <p className="pt-1 font-medium">{o.customerName}</p>
+          <CustomerHistory phone={o.phone} customer={o.customer} />
           {o.address && <p className="text-sm whitespace-pre-line">{o.address}</p>}
           <div className="flex gap-2 pt-1">
             <a href={`tel:${o.phone}`} className={buttonVariants({ variant: "outline" })}><Phone /> {o.phone}</a>

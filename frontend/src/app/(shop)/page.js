@@ -1,24 +1,33 @@
 import Link from "next/link";
+import { FaqList } from "@/components/shop/faq-list";
 import { FruitImage } from "@/components/shop/fruit-image";
+import { Hero } from "@/components/shop/hero";
 import { ProductGrid } from "@/components/shop/product-card";
 import { buttonVariants } from "@/components/ui/button";
 import { shortDate, taka } from "@/lib/format";
 import { get } from "@/lib/server-api";
 
-function Shelf({ title, href, products }) {
+const STEPS = [
+  ["Choose your fruit", "ফল ও ওজন বাছাই করে কার্টে দিন।"],
+  ["Give your address", "নাম, মোবাইল ও ঠিকানা দিন। অ্যাকাউন্ট খুলতে হবে না।"],
+  ["Pay on delivery", "আমরা কল করে কনফার্ম করব। ফল হাতে পেয়ে টাকা দেবেন।"],
+];
+
+function Shelf({ title, href, products, offer }) {
   return (
     <section>
       <div className="mb-5 flex items-baseline justify-between border-b pb-2">
         <h2 className="text-xl font-bold">{title}</h2>
         <Link href={href} className="text-sm font-medium text-primary hover:underline">View all</Link>
       </div>
-      <ProductGrid products={products} />
+      <ProductGrid products={products} offer={offer} />
     </section>
   );
 }
 
 export default async function Home() {
-  const [products, categories] = await Promise.all([get("/products"), get("/categories")]);
+  const [products, categories, banners, faqs, settings] = await Promise.all(["/products", "/categories", "/banners", "/faqs", "/settings"].map((path) => get(path)));
+  const offers = products.filter((p) => p.variants.some((v) => v.comparePrice > v.price && v.stock > 0));
   const featured = products.filter((p) => p.isFeatured);
   const rates = (featured.length ? featured : products).slice(0, 7);
   const groups = categories
@@ -30,16 +39,9 @@ export default async function Home() {
 
   return (
     <div className="space-y-14">
+      <h1 className="sr-only">{settings.shopName}: fresh fruit from Badamtoli, Dhaka</h1>
       <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
-        <section className="relative flex min-h-80 items-end overflow-hidden rounded bg-footer lg:min-h-[26rem]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/banner.webp" alt="" fetchPriority="high" className="absolute inset-0 size-full object-cover" />
-          <div className="relative w-full bg-linear-to-t from-black/85 via-black/60 to-transparent p-5 pt-28 text-white sm:p-8 sm:pt-32">
-            <h1 className="text-3xl font-bold text-balance sm:text-4xl">বাদামতলীর তাজা ফল, কম দামে আপনার ঘরে</h1>
-            <p className="mt-2 max-w-lg text-white/90">আড়ত থেকে সরাসরি কেনা। ফল হাতে পেয়ে টাকা দিন।</p>
-            <Link href="/products" className={buttonVariants({ size: "lg", className: "mt-5 h-11 px-6 text-base" })}>Shop now</Link>
-          </div>
-        </section>
+        {banners.length > 0 && <Hero banners={banners} />}
         {rates.length > 0 && (
           <section className="rounded border p-5">
             <div className="flex items-baseline justify-between border-b-2 border-foreground pb-2">
@@ -73,10 +75,34 @@ export default async function Home() {
         </div>
       </section>
 
+      {offers.length >= 4 && <Shelf title="On offer today" href="/offers" products={offers.slice(0, 4)} offer />}
+
+      <section className="rounded bg-muted p-6 sm:p-8">
+        <h2 className="mb-5 text-xl font-bold">How to order</h2>
+        <ol className="grid gap-6 sm:grid-cols-3">
+          {STEPS.map(([title, text], i) => (
+            <li key={title}>
+              <p className="font-semibold"><span className="mr-2 text-primary">{i + 1}.</span>{title}</p>
+              <p className="mt-1 text-muted-foreground">{text}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
       {rows.map((c) => (
         <Shelf key={c.id} title={c.name} href={`/products?category=${c.slug}`} products={c.products.slice(0, 4)} />
       ))}
       {others.length > 0 && <Shelf title={rows.length ? "More fruits" : "All fruits"} href="/products" products={others.slice(0, 8)} />}
+
+      {faqs.length > 0 && (
+        <section className="grid gap-6 lg:grid-cols-[1fr_2fr]">
+          <div>
+            <h2 className="text-xl font-bold">Common questions</h2>
+            <Link href="/faq" className="mt-2 inline-block text-sm font-medium text-primary hover:underline">See all questions</Link>
+          </div>
+          <FaqList faqs={faqs.slice(0, 5)} />
+        </section>
+      )}
 
       <section className="flex flex-col items-start justify-between gap-4 border-y py-8 md:flex-row md:items-center">
         <div>

@@ -1,7 +1,10 @@
 // বারবার চালানো নিরাপদ: ক্যাটালগ খালি থাকলেই শুধু নমুনা ফল যোগ হয়।
 import { auth } from "../src/lib/auth.js";
 import { prisma } from "../src/lib/prisma.js";
-import { getSettings } from "../src/lib/utils.js";
+import { copyFile, mkdir, readdir } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { getSettings, uploadDir } from "../src/lib/utils.js";
+import * as content from "./content.js";
 
 const { ADMIN_NAME, ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
 
@@ -89,10 +92,68 @@ async function seedCatalog() {
   console.log("নমুনা ক্যাটাগরি ও ফল যোগ হয়েছে।");
 }
 
+// prisma/photos-এর ছবি uploads-এ কপি করে, তাই নতুন সার্ভারেও ছবি পাওয়া যায়
+const photoDir = fileURLToPath(new URL("./photos", import.meta.url));
+const photos = (await readdir(photoDir)).filter((f) => f.endsWith(".webp"));
+const urlOf = (file) => `/uploads/seed-${file}`;
+const photosOf = (slug) => photos.filter((f) => new RegExp(`^${slug}-\\d\\.webp$`).test(f)).sort().map(urlOf);
+
+async function seedPhotos() {
+  await mkdir(uploadDir, { recursive: true });
+  await Promise.all(photos.map((f) => copyFile(`${photoDir}/${f}`, `${uploadDir}/seed-${f}`)));
+}
+
+async function seedContent() {
+  const current = await getSettings();
+  const missing = Object.fromEntries(Object.entries(content.settings).filter(([key]) => !current[key]));
+  if (Object.keys(missing).length) await prisma.setting.update({ where: { id: 1 }, data: missing });
+
+  for (const page of content.pages) await prisma.page.upsert({ where: { slug: page.slug }, create: page, update: {} });
+  if (!(await prisma.faq.count()))
+    await prisma.faq.createMany({ data: content.faqs.map(([question, answer], sortOrder) => ({ question, answer, sortOrder })) });
+  if (!(await prisma.banner.count()))
+    await prisma.banner.createMany({
+      data: content.banners.map(({ photo, ...b }, sortOrder) => ({ ...b, sortOrder, image: urlOf(`${photo}.webp`) })),
+    });
+  console.log("পেজ, প্রশ্নোত্তর ও ব্যানার ঠিক আছে।");
+}
+
+async function seedProducts() {
+  const starter = new Map(catalog.flatMap((c) => c.products).map(([, slug, , , , description]) => [slug, description]));
+  for (const [slug, data] of Object.entries(content.details)) {
+    const product = await prisma.product.findUnique({ where: { slug }, include: { images: true } });
+    if (!product) continue;
+    // অ্যাডমিন থেকে বর্ণনা বদলানো হলে হাত দেওয়া হয় না
+    if (product.description === starter.get(slug)) await prisma.product.update({ where: { slug }, data });
+    if (!product.images.length)
+      await prisma.productImage.createMany({ data: photosOf(slug).map((url, sortOrder) => ({ url, sortOrder, productId: product.id })) });
+  }
+
+  const categories = Object.fromEntries((await prisma.category.findMany()).map((c) => [c.slug, c.id]));
+  let added = 0;
+  for (const { labels, category, ...data } of content.newProducts) {
+    if (!categories[category] || (await prisma.product.findUnique({ where: { slug: data.slug } }))) continue;
+    await prisma.product.create({
+      data: {
+        ...data,
+        categoryId: categories[category],
+        isActive: false,
+        images: { create: photosOf(data.slug).map((url, sortOrder) => ({ url, sortOrder })) },
+        variants: { create: labels.map((label, sortOrder) => ({ label, sortOrder, price: 0 })) },
+      },
+    });
+    added += 1;
+  }
+  console.log(`${added}টি নতুন ফল বন্ধ অবস্থায় যোগ হয়েছে।`);
+}
+
 try {
   await getSettings();
   await seedAdmin();
+  await seedPhotos();
   await seedCatalog();
+  await seedContent();
+  await seedProducts();
 } catch (err) {
   console.error(err);
   process.exitCode = 1;
