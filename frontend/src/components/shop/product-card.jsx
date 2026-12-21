@@ -1,0 +1,31 @@
+import Link from "next/link";
+import { AddButton } from "@/components/shop/add-button";
+import { FruitImage } from "@/components/shop/fruit-image";
+import { Price } from "@/components/shop/price";
+
+export function ProductCard({ product }) {
+  const variant = product.variants.find((v) => v.stock > 0) ?? product.variants[0];
+  const off = variant.comparePrice > variant.price ? variant.comparePrice - variant.price : 0;
+  return (
+    <article className="group relative flex flex-col">
+      <div className="relative">
+        <FruitImage src={product.images[0]?.url} alt={product.name} />
+        {off > 0 && <span className="absolute top-2 left-2 rounded-sm bg-brand px-1.5 py-0.5 text-xs font-semibold text-brand-foreground">Save ৳{off}</span>}
+      </div>
+      <h3 className="mt-3 leading-snug font-medium">
+        <Link href={`/products/${product.slug}`} className="after:absolute after:inset-0 group-hover:underline">{product.name}</Link>
+      </h3>
+      <p className="text-sm text-muted-foreground">{variant.label}</p>
+      <Price variant={variant} className="mt-1 mb-3 text-lg" />
+      <div className="mt-auto"><AddButton product={product} variant={variant} /></div>
+    </article>
+  );
+}
+
+export function ProductGrid({ products }) {
+  return (
+    <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 lg:gap-x-6">
+      {products.map((p) => <ProductCard key={p.id} product={p} />)}
+    </div>
+  );
+}

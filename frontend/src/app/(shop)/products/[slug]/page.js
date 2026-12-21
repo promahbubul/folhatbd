@@ -1,0 +1,71 @@
+import { notFound } from "next/navigation";
+import { TrackView } from "@/components/shop/meta-pixel";
+import { ProductGrid } from "@/components/shop/product-card";
+import { Gallery, PurchasePanel } from "@/components/shop/product-detail";
+import { get, SITE_URL } from "@/lib/server-api";
+
+const load = async (params) => get(`/products/${encodeURIComponent(decodeURIComponent((await params).slug))}`);
+
+export async function generateMetadata({ params }) {
+  const p = await load(params);
+  if (!p) return { title: "Not found" };
+  const v = p.variants[0];
+  const title = `${p.name}, ${v.label} ৳${v.price}`;
+  const description = p.description ?? undefined;
+  return {
+    title,
+    description,
+    alternates: { canonical: `/products/${p.slug}` },
+    openGraph: { title, description, siteName: "Folhat BD", locale: "en_US", url: `/products/${p.slug}`, images: p.images.map((i) => i.url) },
+  };
+}
+
+export default async function ProductPage({ params }) {
+  const product = await load(params);
+  if (!product) notFound();
+  const related = (await get(`/products?category=${product.category.slug}`)).filter((p) => p.id !== product.id).slice(0, 4);
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    description: product.description ?? undefined,
+    image: product.images.map((i) => SITE_URL + i.url),
+    offers: product.variants.map((v) => ({
+      "@type": "Offer",
+      name: v.label,
+      price: v.price,
+      priceCurrency: "BDT",
+      availability: `https://schema.org/${v.stock > 0 ? "InStock" : "OutOfStock"}`,
+    })),
+  };
+
+  return (
+    <div className="space-y-12">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <TrackView event="ViewContent" data={{ content_ids: product.variants.map((v) => String(v.id)), content_name: product.name, content_type: "product", value: product.variants[0].price, currency: "BDT" }} />
+      <div className="grid gap-6 md:grid-cols-2 md:gap-12 lg:grid-cols-[1fr_1.1fr]">
+        <Gallery product={product} />
+        <div className="space-y-6">
+          <div>
+            <h1 className="text-2xl font-bold sm:text-3xl">{product.name}</h1>
+            {product.origin && <p className="mt-1 text-muted-foreground">Origin: {product.origin}</p>}
+          </div>
+          <PurchasePanel product={product} />
+          {product.description && <p className="max-w-prose whitespace-pre-line">{product.description}</p>}
+          {product.storageTips && (
+            <div className="max-w-prose space-y-1 border-t pt-4">
+              <h2 className="font-semibold">Storage</h2>
+              <p className="whitespace-pre-line text-muted-foreground">{product.storageTips}</p>
+            </div>
+          )}
+        </div>
+      </div>
+      {related.length > 0 && (
+        <section className="space-y-4">
+          <h2 className="text-xl font-bold">More from {product.category.name}</h2>
+          <ProductGrid products={related} />
+        </section>
+      )}
+    </div>
+  );
+}
