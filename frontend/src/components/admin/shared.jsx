@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { OptionSelect } from "@/components/form-fields";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -104,6 +105,37 @@ export function PagedList({ path, labels, byDate, children }) {
 }
 
 // কম্বোর স্টক ও খরচ ভেতরের ফল থেকে, তাই এখানে শুধু দেখানো হয়
+// ক্যাটাগরির নাম বড়টাসহ: "দেশি ফল › আম"
+export const categoryOptions = (categories) => {
+  const name = (c) => { const parent = categories.find((x) => x.id === c.parentId); return parent ? `${parent.name} › ${c.name}` : c.name; };
+  return categoryTree(categories).map((c) => [c.id, name(c)]);
+};
+export const categoryTree = (categories) => categories.filter((c) => !c.parentId).flatMap((c) => [c, ...categories.filter((x) => x.parentId === c.id)]);
+
+const STATES = { all: "All fruits", priced: "With a price", unpriced: "Needs a price", hidden: "Hidden" };
+const hasPrice = (p) => p.variants.some((v) => v.isActive && v.price > 0);
+const matches = {
+  all: () => true,
+  priced: hasPrice,
+  unpriced: (p) => p.isActive && !hasPrice(p),
+  hidden: (p) => !p.isActive,
+};
+
+// শতাধিক ফলের তালিকায় খোঁজার জন্য
+export function useFruitFilter(start = "all") {
+  const [q, setQ] = useState("");
+  const [state, setState] = useState(start);
+  const word = q.trim().toLowerCase();
+  const filter = (products) => products.filter((p) => matches[state](p) && (!word || `${p.name} ${p.slug} ${p.category.name}`.toLowerCase().includes(word)));
+  const bar = (
+    <div className="flex flex-wrap gap-2">
+      <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search fruits" aria-label="Search fruits" className="h-9 w-56" />
+      <OptionSelect options={STATES} value={state} onChange={setState} aria-label="Show" className="h-9 w-40" />
+    </div>
+  );
+  return [filter, bar];
+}
+
 export const comboCost = (p) => p.components.reduce((n, c) => n + Number(c.component.unitCost) * Number(c.quantity), 0);
 export const comboStock = (p) => {
   const limits = p.components.filter((c) => !c.component.preorder).map((c) => Math.floor(Number(c.component.stock) / Number(c.quantity)));

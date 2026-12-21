@@ -31,17 +31,31 @@ adminRoutes.get("/categories", async (_req, res) => {
     }),
   );
 });
+// মেনু দুই স্তরের, তাই এর বেশি ভেতরে যাওয়া যায় না
+async function assertParent(parentId, id) {
+  if (!parentId) return;
+  if (parentId === id) throw new HttpError(400, "A category can't be inside itself");
+  const parent = await prisma.category.findUnique({ where: { id: parentId } });
+  if (!parent || parent.parentId) throw new HttpError(400, "Choose a main category");
+  if (id && (await prisma.category.count({ where: { parentId: id } }))) throw new HttpError(409, "This category has others inside it, so it must stay a main category");
+}
+
 adminRoutes.post("/categories", async (req, res) => {
-  res.status(201).json(await prisma.category.create({ data: s.categoryInput.parse(req.body) }));
+  const data = s.categoryInput.parse(req.body);
+  await assertParent(data.parentId);
+  res.status(201).json(await prisma.category.create({ data }));
 });
 adminRoutes.put("/categories/:id", async (req, res) => {
   const data = s.categoryInput.parse(req.body);
+  await assertParent(data.parentId, paramId(req));
   res.json(await prisma.category.update({ where: { id: paramId(req) }, data }));
 });
 adminRoutes.delete("/categories/:id", async (req, res) => {
   const id = paramId(req);
   if (await prisma.product.count({ where: { categoryId: id } }))
     throw new HttpError(409, "This category still has fruits. Move them first.");
+  if (await prisma.category.count({ where: { parentId: id } }))
+    throw new HttpError(409, "This category has others inside it. Move or delete them first.");
   await prisma.category.delete({ where: { id } });
   res.status(204).end();
 });

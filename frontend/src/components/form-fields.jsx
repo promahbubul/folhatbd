@@ -57,9 +57,9 @@ export function SelectField({ control, name, label, options, placeholder, classN
   );
 }
 
-// options: { value: label }
+// options: { value: label } বা ক্রম ঠিক রাখতে [[value, label]]
 export function OptionSelect({ options, value, onChange, className, placeholder, ...props }) {
-  const items = Object.entries(options).map(([v, label]) => ({ value: v, label }));
+  const items = (Array.isArray(options) ? options : Object.entries(options)).map(([v, label]) => ({ value: String(v), label }));
   return (
     <Select items={items} value={value} onValueChange={onChange}>
       <SelectTrigger className={className} {...props}>

@@ -36,7 +36,7 @@ orderRoutes.get("/stats", async (req, res) => {
     prisma.lead.count({ where: { isCalled: false, updatedAt: { gte: leadSince() } } }),
     prisma.review.count({ where: { status: "PENDING" } }),
     prisma.product.findMany({
-      where: { components: { none: {} }, stock: { lte: 5 }, isActive: true, preorder: false },
+      where: { components: { none: {} }, stock: { lte: 5 }, isActive: true, preorder: false, variants: { some: { isActive: true, price: { gt: 0 } } } },
       select: { id: true, name: true, unit: true, stock: true },
       orderBy: { stock: "asc" },
       take: 10,

@@ -1,14 +1,15 @@
 "use client";
 
-import { Banknote, Truck } from "lucide-react";
+import { Banknote, MessageCircle, Truck } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useAddToCart } from "@/components/shop/add-button";
+import { askLink, useAddToCart } from "@/components/shop/add-button";
 import { FruitImage } from "@/components/shop/fruit-image";
 import { PackPicker, usePack } from "@/components/shop/pack-picker";
 import { Price } from "@/components/shop/price";
-import { Button } from "@/components/ui/button";
-import { qty, taka } from "@/lib/format";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { qty, taka, whatsappLink } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export function Gallery({ product }) {
@@ -42,6 +43,20 @@ export function Contents({ product }) {
 }
 
 const over = (amount) => amount && `, free from ${taka(amount)}`;
+
+// দাম বসানো হয়নি এমন ফল। লিখে পাঠালে কাস্টম অর্ডারে আসে, তখন দাম জানানো যায়।
+export function AskPanel({ product, settings }) {
+  return (
+    <div className="space-y-4">
+      <Price variant={product.variants[0]} />
+      <p className="max-w-prose">এই ফলের দাম প্রতিদিনের আড়তের দর দেখে ঠিক হয়। কতটুকু লাগবে লিখে পাঠান, আমরা কল করে দাম ও কবে দিতে পারব জানাব।</p>
+      <div className="flex flex-wrap gap-3">
+        <Link href={askLink(product)} className={buttonVariants({ size: "lg", className: "h-12 px-6 text-base" })}>Ask for price</Link>
+        {settings.whatsapp && <a href={whatsappLink(settings.whatsapp, `${product.name} এর দাম জানতে চাই`)} target="_blank" rel="noopener" className={buttonVariants({ size: "lg", variant: "outline", className: "h-12 px-6 text-base" })}><MessageCircle /> WhatsApp</a>}
+      </div>
+    </div>
+  );
+}
 
 export function PurchasePanel({ product, settings }) {
   const router = useRouter();

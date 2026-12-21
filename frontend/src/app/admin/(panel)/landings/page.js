@@ -35,7 +35,7 @@ function Links({ landing }) {
 
 export default function Landings() {
   const products = useAdmin("products");
-  const options = Object.fromEntries((products.data ?? []).map((p) => [p.id, `${p.name}${p.isActive ? "" : " (hidden)"}`]));
+  const options = Object.fromEntries((products.data ?? []).filter((p) => p.variants.some((v) => v.price)).map((p) => [p.id, `${p.name}${p.isActive ? "" : " (hidden)"}`]));
   return (
     <>
       <p className="max-w-prose text-muted-foreground">One page per ad, for one fruit, with the order form on it. In Facebook Ads Manager, paste the page link as the website URL and the URL parameters under Tracking. Then Ad results shows orders and profit for each campaign.</p>

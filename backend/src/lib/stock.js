@@ -4,6 +4,9 @@ import { HttpError } from "./utils.js";
 // স্টক থাকে ফল ধরে (যেমন ৫৪ কেজি আপেল)। প্যাকের স্টক সেখান থেকে হিসাব হয়।
 const MAX_PER_ORDER = 100;
 
+// বড় ক্যাটাগরি বন্ধ করলে ভেতরের সব ফলও সাইট থেকে সরে
+export const liveCategory = { isActive: true, OR: [{ parentId: null }, { parent: { isActive: true } }] };
+
 export const withParts = { components: { include: { component: true }, orderBy: { id: "asc" } } };
 
 // এক প্যাকে কোন ফল কতটুকু যায়। কম্বো হলে কয়েকটি, নইলে ফলটি নিজেই।

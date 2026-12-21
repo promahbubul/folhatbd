@@ -3,7 +3,7 @@
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { ProductForm } from "@/components/admin/product-form";
-import { comboStock, ConfirmDelete, Loadable, useAdmin, useSave } from "@/components/admin/shared";
+import { comboStock, ConfirmDelete, Loadable, useAdmin, useFruitFilter, useSave } from "@/components/admin/shared";
 import { FruitImage } from "@/components/shop/fruit-image";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,24 +15,28 @@ import { qty, taka } from "@/lib/format";
 export default function Products() {
   const query = useAdmin("products");
   const categories = useAdmin("categories");
+  const [filter, filterBar] = useFruitFilter();
   const [editing, setEditing] = useState(null); // null, "new" বা product
   const [deleting, setDeleting] = useState(null);
   const remove = useSave((id) => api.delete(`/admin/products/${id}`), { message: "Deleted" });
   return (
     <>
-      <Button size="lg" onClick={() => setEditing("new")} disabled={!categories.data?.length}><Plus /> New fruit</Button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {filterBar}
+        <Button size="lg" onClick={() => setEditing("new")} disabled={!categories.data?.length}><Plus /> New fruit</Button>
+      </div>
       <Loadable query={query}>
         {(products) => (
           <Table>
             <TableHeader><TableRow><TableHead>Fruit</TableHead><TableHead>Category</TableHead><TableHead>Price</TableHead><TableHead>Stock</TableHead><TableHead>Status</TableHead><TableHead /></TableRow></TableHeader>
             <TableBody>
-              {products.map((p) => (
+              {filter(products).map((p) => (
                 <TableRow key={p.id}>
                   <TableCell>
                     <div className="flex items-center gap-3"><FruitImage src={p.images[0]?.url} alt="" className="size-11 rounded-md" /><span className="font-medium">{p.name}</span></div>
                   </TableCell>
                   <TableCell>{p.category.name}</TableCell>
-                  <TableCell>{p.variants[0] && `${taka(p.variants[0].price)} / ${p.variants[0].label}`}</TableCell>
+                  <TableCell>{p.variants[0] && (p.variants[0].price ? `${taka(p.variants[0].price)} / ${p.variants[0].label}` : <span className="text-muted-foreground">On request</span>)}</TableCell>
                   <TableCell>{p.components.length ? <>{comboStock(p) === null ? "Any" : qty(comboStock(p), p.unit)}<br /><span className="text-sm text-muted-foreground">from its fruits</span></> : qty(p.stock, p.unit)}</TableCell>
                   <TableCell><Badge variant={p.isActive ? "secondary" : "outline"}>{p.isActive ? "Live" : "Hidden"}</Badge></TableCell>
                   <TableCell className="text-right">

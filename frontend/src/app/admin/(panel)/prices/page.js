@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useState } from "react";
-import { comboCost, comboStock, Loadable, useAdmin, useSave } from "@/components/admin/shared";
+import { comboCost, comboStock, Loadable, useAdmin, useFruitFilter, useSave } from "@/components/admin/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
@@ -13,6 +13,7 @@ const NUMBER = /^-?\d+(\.\d+)?$/;
 
 export default function Prices() {
   const query = useAdmin("products");
+  const [filter, filterBar] = useFruitFilter();
   const [edits, setEdits] = useState({}); // { "v12": { price: "120" }, "p3": { stock: "40", stockWas: "35.000" } }
   const count = Object.keys(edits).length;
 
@@ -47,9 +48,10 @@ export default function Prices() {
   return (
     <>
       <div className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-background py-2">
-        <p className="text-muted-foreground">Purchases update cost and stock for you. Edit here only to correct them.</p>
+        <p className="text-muted-foreground">Purchases update cost and stock for you. Edit here only to correct them. A fruit with price 0 shows &quot;Price on request&quot; and can&apos;t be bought.</p>
         <Button size="lg" disabled={!count || invalid || save.isPending} onClick={() => save.mutate()}>{save.isPending && <Spinner />} Save{count > 0 && ` (${num(count)})`}</Button>
       </div>
+      {filterBar}
       <Loadable query={query}>
         {(products) => (
           <Table>
@@ -57,7 +59,7 @@ export default function Prices() {
               <TableRow><TableHead>Fruit</TableHead><TableHead>Cost</TableHead><TableHead>Stock</TableHead><TableHead>Price</TableHead><TableHead>Profit</TableHead></TableRow>
             </TableHeader>
             <TableBody>
-              {products.toSorted((a, b) => b.isActive - a.isActive).map((p) => (
+              {filter(products).toSorted((a, b) => b.isActive - a.isActive).map((p) => (
                 <Fragment key={p.id}>
                   <TableRow className="border-b-0 bg-muted/50">
                     <TableCell><span className="font-semibold">{p.name}</span>{!p.isActive && <span className="text-muted-foreground"> (hidden)</span>}<br /><span className="text-muted-foreground">per {p.unit}</span></TableCell>
@@ -77,14 +79,15 @@ export default function Prices() {
                   </TableRow>
                   {p.variants.map((v) => {
                     const cost = (p.components.length ? comboCost(p) : Number(edits[`p${p.id}`]?.unitCost ?? p.unitCost)) * Number(v.size);
-                    const profit = Math.round(Number(edits[`v${v.id}`]?.price ?? v.price) - cost);
+                    const price = Number(edits[`v${v.id}`]?.price ?? v.price);
+                    const profit = Math.round(price - cost);
                     return (
                       <TableRow key={v.id}>
                         <TableCell className="pl-6">{v.label}</TableCell>
                         <TableCell className="text-muted-foreground">{taka(Math.round(cost))}</TableCell>
                         <TableCell />
                         <TableCell>{box(`v${v.id}`, v, "price", `${p.name} ${v.label} Price`, { step: "1" })}</TableCell>
-                        <TableCell className={profit < 0 ? "font-semibold text-destructive" : ""}>{taka(profit)}</TableCell>
+                        <TableCell className={price && profit < 0 ? "font-semibold text-destructive" : ""}>{price ? taka(profit) : "-"}</TableCell>
                       </TableRow>
                     );
                   })}

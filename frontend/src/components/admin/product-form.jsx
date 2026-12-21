@@ -3,7 +3,7 @@
 import { Plus, Trash2, X } from "lucide-react";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { ImageInput } from "@/components/admin/image-input";
-import { useSave } from "@/components/admin/shared";
+import { categoryOptions, useSave } from "@/components/admin/shared";
 import { OptionSelect, SelectField, SwitchField, TextField } from "@/components/form-fields";
 import { FruitImage } from "@/components/shop/fruit-image";
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,23 @@ function ImagesField({ value, onChange }) {
       )}
       <ImageInput id="images" max={8 - value.length} onUploaded={(urls) => onChange([...value, ...urls])} />
     </Field>
+  );
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function MonthsField({ value, onChange }) {
+  return (
+    <fieldset className="space-y-2">
+      <legend className="font-medium">Months in season</legend>
+      <p className="text-sm text-muted-foreground">Used for &quot;In season now&quot;. Leave empty if it is sold all year.</p>
+      <div className="flex flex-wrap gap-1.5">
+        {MONTHS.map((label, i) => {
+          const on = value.includes(i + 1);
+          return <Button key={label} type="button" size="sm" variant={on ? "default" : "outline"} aria-pressed={on} onClick={() => onChange(on ? value.filter((m) => m !== i + 1) : [...value, i + 1])}>{label}</Button>;
+        })}
+      </div>
+    </fieldset>
   );
 }
 
@@ -58,8 +75,8 @@ function ComboFields({ control, product, products }) {
 export function ProductForm({ product, categories, products, onDone }) {
   const { control, handleSubmit } = useForm({
     defaultValues: product
-      ? { ...product, images: product.images.map((i) => i.url), variants: product.variants.map((v) => ({ ...v, size: Number(v.size) })), components: product.components.map((c) => ({ componentId: String(c.componentId), quantity: Number(c.quantity) })) }
-      : { name: "", slug: "", origin: "", description: "", storageTips: "", taste: "", season: "", categoryId: categories[0]?.id, unit: "কেজি", stock: 0, unitCost: 0, preorder: false, isActive: true, isFeatured: false, images: [], variants: [emptyVariant], components: [] },
+      ? { ...product, months: product.months ?? [], images: product.images.map((i) => i.url), variants: product.variants.map((v) => ({ ...v, size: Number(v.size) })), components: product.components.map((c) => ({ componentId: String(c.componentId), quantity: Number(c.quantity) })) }
+      : { name: "", slug: "", origin: "", description: "", storageTips: "", taste: "", season: "", months: [], categoryId: categories[0]?.id, unit: "কেজি", stock: 0, unitCost: 0, preorder: false, isActive: true, isFeatured: false, images: [], variants: [emptyVariant], components: [] },
   });
   // keyName না বদলালে useFieldArray আমাদের variant id মুছে দিত
   const { fields, append, remove } = useFieldArray({ control, name: "variants", keyName: "key" });
@@ -83,7 +100,7 @@ export function ProductForm({ product, categories, products, onDone }) {
             render={({ field }) => (
               <Field>
                 <FieldLabel htmlFor="categoryId">Category</FieldLabel>
-                <OptionSelect id="categoryId" options={Object.fromEntries(categories.map((c) => [c.id, c.name]))} value={String(field.value)} onChange={(v) => field.onChange(Number(v))} className="w-full" />
+                <OptionSelect id="categoryId" options={categoryOptions(categories)} value={String(field.value)} onChange={(v) => field.onChange(Number(v))} className="w-full" />
               </Field>
             )}
           />
@@ -98,7 +115,7 @@ export function ProductForm({ product, categories, products, onDone }) {
         </div>
         <fieldset className="space-y-3">
           <legend className="font-medium">Packs and prices</legend>
-          <p className="text-sm text-muted-foreground">Size is how much of the stock one pack uses. For fruit counted in কেজি, a 500 gram pack is 0.5.</p>
+          <p className="text-sm text-muted-foreground">Size is how much of the stock one pack uses. For fruit counted in কেজি, a 500 gram pack is 0.5. Price 0 shows &quot;Price on request&quot; and can&apos;t be bought.</p>
           {fields.map((f, i) => (
             <div key={f.key} className="space-y-3 rounded-lg border p-3">
               <div className="flex items-end gap-2">
@@ -107,7 +124,7 @@ export function ProductForm({ product, categories, products, onDone }) {
               </div>
               <div className="grid grid-cols-3 gap-3">
                 <TextField control={control} name={`variants.${i}.size`} label="Size" required {...number} inputMode="decimal" min="0.001" step="0.001" />
-                <TextField control={control} name={`variants.${i}.price`} label="Price" required {...number} min="1" />
+                <TextField control={control} name={`variants.${i}.price`} label="Price" required {...number} />
                 <TextField control={control} name={`variants.${i}.comparePrice`} label="Old price" {...number} />
               </div>
               <SwitchField control={control} name={`variants.${i}.isActive`} label="On sale" />
@@ -121,6 +138,7 @@ export function ProductForm({ product, categories, products, onDone }) {
           <TextField control={control} name="taste" label="Taste" placeholder="মিষ্টি ও রসালো" />
           <TextField control={control} name="season" label="Season" placeholder="মে থেকে জুলাই" />
         </div>
+        <Controller control={control} name="months" render={({ field }) => <MonthsField value={field.value} onChange={field.onChange} />} />
         <TextField control={control} name="description" label="Description" multiline rows={3} />
         <TextField control={control} name="storageTips" label="Storage" multiline rows={2} />
         <SwitchField control={control} name="isActive" label="Show on site" />

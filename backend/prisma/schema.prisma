@@ -76,13 +76,16 @@ model Verification {
 
 // ---------- ক্যাটালগ ----------
 model Category {
-  id        Int       @id @default(autoincrement())
+  id        Int        @id @default(autoincrement())
   name      String
-  slug      String    @unique
-  emoji     String?   @db.VarChar(16)
-  sortOrder Int       @default(0)
-  isActive  Boolean   @default(true)
-  createdAt DateTime  @default(now())
+  slug      String     @unique
+  emoji     String?    @db.VarChar(16)
+  sortOrder Int        @default(0)
+  isActive  Boolean    @default(true)
+  createdAt DateTime   @default(now())
+  parentId  Int? // দুই স্তর: বড় ক্যাটাগরি (দেশি ফল) → ভেতরেরগুলো (আম)
+  parent    Category?  @relation("tree", fields: [parentId], references: [id], onDelete: Restrict)
+  children  Category[] @relation("tree")
   products  Product[]
 
   @@map("categories")
@@ -98,6 +101,7 @@ model Product {
   storageTips   String?        @db.Text
   taste         String?
   season        String?
+  months        Json? // মৌসুমের মাস, যেমন [5, 6]। খালি মানে সারা বছর
   isActive      Boolean        @default(true)
   isFeatured    Boolean        @default(false)
   unit          String         @default("কেজি") @db.VarChar(20) // যে এককে কেনা হয়

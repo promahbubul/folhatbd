@@ -28,10 +28,18 @@ const stockOf = async (slug) => (await api("GET", `/api/products/${slug}`)).b.va
 
 test("catalog, no cost leak", async () => {
   const p = await api("GET", "/api/products");
-  assert.equal(p.s, 200); assert.equal(p.b.length, 11);
+  assert.equal(p.s, 200); assert.equal(p.b.length, 123);
   assert(!/costPrice|unitCost|preorder|"size"/.test(JSON.stringify(p.b)));
-  assert.equal((await api("GET", "/api/products?category=imported&sort=price-asc")).b.length, 4);
-  assert.equal((await api("GET", "/api/products?q=" + encodeURIComponent("আপেল"))).b.length, 2);
+  assert(p.b.slice(0, 11).every((x) => x.variants[0].stock > 0)); // কেনা যায় এমন ফল আগে
+  const imported = (await api("GET", "/api/products?category=imported&sort=price-asc")).b;
+  assert(imported.length > 20 && imported.every((x) => x.category.parent.slug === "imported"));
+  const prices = imported.map((x) => Math.min(...x.variants.map((v) => v.price)));
+  assert(prices[0] > 0); assert.equal(prices.at(-1), 0); // দাম ছাড়াগুলো শেষে
+  const apples = (await api("GET", "/api/products?category=apple")).b;
+  assert(apples.length > 2 && apples.every((x) => x.category.slug === "apple"));
+  assert((await api("GET", "/api/products?q=" + encodeURIComponent("ফুজি"))).b.some((x) => x.slug === "fuji-apple"));
+  const month = Number(new Date().toLocaleDateString("en-US", { timeZone: "Asia/Dhaka", month: "numeric" }));
+  assert((await api("GET", "/api/products?inSeason=true")).b.every((x) => x.months.includes(month)));
   assert.equal((await api("GET", "/api/products/nope")).s, 404);
   assert.equal((await api("GET", "/api/health")).s, 200);
 });
@@ -132,16 +140,59 @@ test("site content", async () => {
   for (const p of ["pages", "faqs", "banners", "messages", "blocked"]) assert.equal((await api("GET", "/api/admin/" + p)).s, 401);
 });
 
+test("menu", async () => {
+  const menu = (await api("GET", "/api/menu")).b;
+  assert.deepEqual(menu.map((g) => g.slug), ["deshi", "imported", "dry", "combo"]);
+  assert.equal(menu.reduce((n, g) => n + g.count, 0), 123);
+  assert.equal(menu.flatMap((g) => [...g.fruits, ...g.children.flatMap((c) => c.fruits)]).length, 123);
+  assert(!/price|stock|Cost/.test(JSON.stringify(menu)));
+  const cats = (await api("GET", "/api/admin/categories", null, true)).b;
+  const of = (slug) => cats.find((c) => c.slug === slug);
+  const put = (c, x) => api("PUT", `/api/admin/categories/${c.id}`, { name: c.name, slug: c.slug, sortOrder: c.sortOrder, isActive: true, parentId: c.parentId, ...x }, true);
+  assert.equal((await put(of("mango"), { parentId: of("mango").id })).s, 400);
+  assert.equal((await put(of("mango"), { parentId: of("apple").id })).s, 400); // তিন স্তর হয় না
+  assert.equal((await put(of("deshi"), { parentId: of("dry").id })).s, 409);
+  assert.equal((await api("DELETE", `/api/admin/categories/${of("deshi").id}`, null, true)).s, 409);
+  // বড় ক্যাটাগরি বন্ধ করলে ভেতরের ফলও সরে, কেনাও যায় না
+  const v = (await api("GET", "/api/products/fuji-apple")).b.variants[0].id;
+  assert.equal((await put(of("imported"), { isActive: false })).s, 200);
+  assert.equal((await api("GET", "/api/products/fuji-apple")).s, 404);
+  assert.equal((await api("POST", "/api/orders", { ...cust, items: [{ variantId: v, quantity: 1 }] })).s, 409);
+  assert.equal((await api("GET", "/api/menu")).b.length, 3);
+  assert.equal((await put(of("imported"), {})).s, 200);
+  assert.equal((await api("GET", "/api/products/fuji-apple")).s, 200);
+});
+
+test("price on request", async () => {
+  const slug = "langra-mango";
+  const seen = (await api("GET", `/api/products/${slug}`)).b;
+  assert(seen.variants.every((v) => v.price === 0 && v.stock === 0));
+  const buy = (id) => api("POST", "/api/orders", { ...cust, phone: "01700000001", items: [{ variantId: id, quantity: 1 }] });
+  await setStock(slug, 20);
+  assert.equal((await api("GET", `/api/products/${slug}`)).b.variants[0].stock, 0); // দাম ছাড়া স্টক দিলেও কেনা যায় না
+  assert.equal((await buy(seen.variants[0].id)).s, 409);
+  const p = await product(slug);
+  const price = (n) => api("PATCH", `/api/admin/variants/${p.variants[0].id}`, { price: n }, true);
+  assert.equal((await price(120)).s, 200);
+  const now = (await api("GET", `/api/products/${slug}`)).b.variants;
+  assert.deepEqual(now.map((v) => [v.price, v.stock]), [[120, 20]]); // দাম বসানো প্যাকটাই শুধু দেখায়
+  assert.equal((await buy(p.variants[1].id)).s, 409);
+  assert.equal((await buy(p.variants[0].id)).s, 201);
+  assert.equal((await price(0)).s, 200); assert.equal((await price(-1)).s, 400);
+  assert.equal((await buy(p.variants[0].id)).s, 409);
+  const body = { ...p, images: p.images.map((i) => i.url) };
+  assert.deepEqual((await api("PUT", `/api/admin/products/${p.id}`, { ...body, months: [7, 6, 6] }, true)).b.months, [6, 7]);
+  assert.equal((await api("PUT", `/api/admin/products/${p.id}`, { ...body, months: [13] }, true)).s, 400);
+});
+
 test("hidden fruits stay hidden", async () => {
-  const all = (await api("GET", "/api/admin/products", null, true)).b;
-  const hidden = all.filter((p) => !p.isActive);
-  assert.equal(hidden.length, 20);
-  assert.deepEqual(hidden.filter((p) => !p.images.length).map((p) => p.slug).sort(), ["bel", "plum"]);
-  assert.equal((await api("GET", "/api/products/himsagar-mango")).s, 404);
-  const variantId = hidden[0].variants[0].id;
-  assert.equal((await api("POST", "/api/orders", { ...cust, items: [{ variantId, quantity: 1 }] })).s, 409);
-  const h = hidden[0]; // ০ টাকায় চালু করা যায় না
-  assert.equal((await api("PUT", `/api/admin/products/${h.id}`, { ...h, images: h.images.map((i) => i.url), isActive: true }, true)).s, 400);
+  const p = await product("apple-kul");
+  const show = (isActive) => api("PUT", `/api/admin/products/${p.id}`, { ...p, images: p.images.map((i) => i.url), isActive }, true);
+  assert.equal((await show(false)).s, 200);
+  assert.equal((await api("GET", "/api/products/apple-kul")).s, 404);
+  assert(!JSON.stringify((await api("GET", "/api/menu")).b).includes("apple-kul"));
+  assert.equal((await api("POST", "/api/orders", { ...cust, items: [{ variantId: p.variants[0].id, quantity: 1 }] })).s, 409);
+  assert.equal((await show(true)).s, 200);
   const off = (await api("GET", "/api/products?offers=true")).b;
   assert(off.length && off.every((p) => p.variants.some((v) => v.comparePrice > v.price)));
 });

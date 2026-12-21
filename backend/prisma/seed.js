@@ -5,6 +5,7 @@ import { copyFile, mkdir, readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { getSettings, uploadDir } from "../src/lib/utils.js";
 import * as content from "./content.js";
+import * as fruitList from "./fruits.js";
 
 const { ADMIN_NAME, ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
 
@@ -136,31 +137,59 @@ async function seedContent() {
 async function seedProducts() {
   const starter = new Map(catalog.flatMap((c) => c.products).map(([, slug, , , , description]) => [slug, description]));
   for (const [slug, data] of Object.entries(content.details)) {
-    const product = await prisma.product.findUnique({ where: { slug }, include: { images: true } });
+    const product = await prisma.product.findUnique({ where: { slug } });
     if (!product) continue;
     // অ্যাডমিন থেকে বর্ণনা বদলানো হলে হাত দেওয়া হয় না
     if (product.description === starter.get(slug)) await prisma.product.update({ where: { slug }, data });
-    if (!product.images.length)
-      await prisma.productImage.createMany({ data: photosOf(slug).map((url, sortOrder) => ({ url, sortOrder, productId: product.id })) });
   }
 
-  const categories = Object.fromEntries((await prisma.category.findMany()).map((c) => [c.slug, c.id]));
-  let added = 0;
-  for (const { labels, sizes, category, unit = "কেজি", ...data } of content.newProducts) {
-    if (!categories[category] || (await prisma.product.findUnique({ where: { slug: data.slug } }))) continue;
-    await prisma.product.create({
-      data: {
-        ...data,
-        unit,
-        categoryId: categories[category],
-        isActive: false,
-        images: { create: photosOf(data.slug).map((url, sortOrder) => ({ url, sortOrder })) },
-        variants: { create: labels.map((label, sortOrder) => ({ label, sortOrder, price: 0, size: sizes?.[sortOrder] ?? sizeOf(label, unit) })) },
-      },
+}
+
+// সব ক্যাটাগরি ও ফলের তালিকা একবারই বসে। এরপর অ্যাডমিন থেকে যা বদলানো বা মোছা হবে, seed তাতে হাত দেয় না।
+// নতুন ফলের দাম ০, তাই সাইটে "Price on request" দেখায়, দাম ও স্টক দেওয়ার আগে কেনা যায় না।
+async function seedFruits() {
+  if (await prisma.category.count({ where: { parentId: { not: null } } })) return console.log("ফলের তালিকা আগে থেকেই আছে।");
+  await prisma.$transaction(async (tx) => {
+    const before = Object.fromEntries((await tx.category.findMany()).map((c) => [c.slug, c.id]));
+    const ids = {};
+    for (const [order, { children, ...top }] of fruitList.categories.entries()) {
+      const parent = await tx.category.upsert({ where: { slug: top.slug }, create: { ...top, sortOrder: order }, update: { sortOrder: order } });
+      ids[top.slug] = parent.id;
+      for (const [sortOrder, c] of children.entries()) {
+        const data = { parentId: parent.id, sortOrder };
+        ids[c.slug] = (await tx.category.upsert({ where: { slug: c.slug }, create: { ...c, ...data }, update: data })).id;
+      }
+    }
+
+    const have = new Set((await tx.product.findMany({ select: { slug: true } })).map((p) => p.slug));
+    const fresh = [...content.newProducts, ...fruitList.fruits].filter((f) => !have.has(f.slug));
+    await tx.product.createMany({
+      data: fresh.map(({ labels: _l, sizes: _s, category, ...f }) => ({ ...f, categoryId: ids[category] })),
     });
-    added += 1;
-  }
-  console.log(`${added}টি নতুন ফল বন্ধ অবস্থায় যোগ হয়েছে।`);
+    const products = Object.fromEntries((await tx.product.findMany({ select: { id: true, slug: true } })).map((p) => [p.slug, p.id]));
+    await tx.variant.createMany({
+      data: fresh.flatMap(({ slug, labels, sizes, unit = "কেজি" }) =>
+        labels.map((label, sortOrder) => ({ productId: products[slug], label, sortOrder, price: 0, size: sizes?.[sortOrder] ?? sizeOf(label, unit) }))),
+    });
+
+    for (const [slug, [from, to, months = []]] of Object.entries(fruitList.moves)) {
+      if (!products[slug]) continue;
+      await tx.product.update({ where: { slug }, data: { months } });
+      // অ্যাডমিন থেকে অন্য ক্যাটাগরিতে নেওয়া থাকলে সেখানেই থাকে
+      await tx.product.updateMany({ where: { slug, categoryId: before[from] ?? ids[from] }, data: { categoryId: ids[to] } });
+    }
+    // আগে দাম না থাকলে ফল লুকানো থাকত, এখন "Price on request" দেখায়
+    await tx.product.updateMany({
+      where: { slug: { in: content.newProducts.map((p) => p.slug) }, isActive: false, variants: { every: { price: 0 } } },
+      data: { isActive: true },
+    });
+    console.log(`${fresh.length}টি নতুন ফল যোগ হয়েছে।`);
+  }, { timeout: 120_000, maxWait: 20_000 });
+}
+
+async function seedFruitPhotos() {
+  const bare = await prisma.product.findMany({ where: { images: { none: {} } }, select: { id: true, slug: true } });
+  await prisma.productImage.createMany({ data: bare.flatMap((p) => photosOf(p.slug).map((url, sortOrder) => ({ url, sortOrder, productId: p.id }))) });
 }
 
 // প্যাকের স্টক ও খরচ ভেতরের ফল থেকে হিসাব হয়। বর্ণনা বদলানো থাকলে ভেতরের ফলও আলাদা হতে পারে, তাই হাত দেওয়া হয় না।
@@ -183,6 +212,8 @@ try {
   await seedCatalog();
   await seedContent();
   await seedProducts();
+  await seedFruits();
+  await seedFruitPhotos();
   await seedCombo();
 } catch (err) {
   console.error(err);

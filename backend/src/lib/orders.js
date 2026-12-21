@@ -1,6 +1,6 @@
 import { prisma } from "./prisma.js";
 import { claimCoupon, findCoupon, priceOrder, recountCoupon } from "./pricing.js";
-import { itemParts, packCost, partsOf, perProduct, takeStock, withParts } from "./stock.js";
+import { itemParts, liveCategory, packCost, partsOf, perProduct, takeStock, withParts } from "./stock.js";
 import { getSettings, HttpError, orderCode, slotList } from "./utils.js";
 
 export async function assertNotBlocked(phone) {
@@ -22,7 +22,7 @@ export async function createOrder({ items, areaId, zone, deliveryDate, deliveryS
 
   return prisma.$transaction(async (tx) => {
     const variants = await tx.variant.findMany({
-      where: { id: { in: ids }, isActive: true, product: { isActive: true, category: { isActive: true } } },
+      where: { id: { in: ids }, isActive: true, price: { gt: 0 }, product: { isActive: true, category: liveCategory } },
       include: { product: { include: withParts } },
       orderBy: { id: "asc" },
     });

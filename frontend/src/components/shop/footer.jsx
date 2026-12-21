@@ -22,10 +22,12 @@ export function Footer({ settings, categories, pages }) {
           <p className="text-white/80">বাদামতলী আড়ত থেকে পাইকারি দরে কেনা ফল, কম দামে আপনার ঘরে।</p>
         </div>
         <Column title="Shop">
-          {categories.map((c) => <Link key={c.id} href={`/products?category=${c.slug}`} className={link}>{c.name}</Link>)}
+          <Link href="/products" className={link}>All fruits</Link>
+          {categories.map((c) => <Link key={c.slug} href={`/products?category=${c.slug}`} className={link}>{c.name}</Link>)}
         </Column>
         <Column title="Information">
           {pages.map((p) => <Link key={p.slug} href={`/${p.slug}`} className={link}>{p.title}</Link>)}
+          <Link href="/photo-credits" className={link}>Photo credits</Link>
         </Column>
         <Column title="Orders">
           <Link href="/offers" className={link}>Offers</Link>

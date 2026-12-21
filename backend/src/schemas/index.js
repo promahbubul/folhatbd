@@ -90,6 +90,7 @@ export const productQuery = z.object({
   sort: z.enum(["new", "price-asc", "price-desc"]).catch("new"),
   featured: z.stringbool().optional(),
   offers: z.stringbool().optional(),
+  inSeason: z.stringbool().optional(),
 });
 
 // ---------- অ্যাডমিন ----------
@@ -99,10 +100,11 @@ export const categoryInput = z.object({
   emoji: optional(16),
   sortOrder: z.coerce.number().int().default(0),
   isActive: z.boolean().default(true),
+  parentId: id.nullable().default(null),
 });
 
 const variantFields = {
-  price: money.min(1, "Enter a price"),
+  price: money, // ০ মানে "Price on request", তখন কেনা যায় না
   comparePrice: optionalMoney,
   size: quantity,
 };
@@ -127,6 +129,7 @@ export const productInput = z.object({
   storageTips: optional(2000),
   taste: optional(190),
   season: optional(190),
+  months: z.array(z.coerce.number().int().min(1).max(12)).max(12).nullish().transform((m) => [...new Set(m)].sort((a, b) => a - b)),
   categoryId: id,
   unit: text(20).min(1, "Enter a unit"),
   preorder: z.boolean().default(false),

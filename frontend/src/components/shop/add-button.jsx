@@ -1,7 +1,8 @@
 "use client";
 
 import { ShoppingBasket } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { track } from "@/lib/tracking";
 import { toCartItem, useCart } from "@/store/cart";
 
@@ -20,8 +21,11 @@ export function useAddToCart() {
   };
 }
 
+export const askLink = (product) => `/custom-order?fruit=${encodeURIComponent(product.name)}`;
+
 export function AddButton({ product, variant }) {
   const add = useAddToCart();
+  if (!variant.price) return <Link href={askLink(product)} className={buttonVariants({ variant: "outline", size: "lg", className: "relative z-10 h-10 w-full" })}>Ask for price</Link>;
   const soldOut = variant.stock < 1;
   return (
     <Button variant="secondary" size="lg" className="relative z-10 h-10 w-full" disabled={soldOut} onClick={() => add(product, variant)}>

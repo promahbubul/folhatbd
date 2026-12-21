@@ -28,11 +28,16 @@ function Shelf({ title, href, products, offer }) {
 export default async function Home() {
   const [products, categories, banners, faqs, settings] = await Promise.all(["/products", "/categories", "/banners", "/faqs", "/settings"].map((path) => get(path)));
   const offers = products.filter((p) => p.variants.some((v) => v.comparePrice > v.price && v.stock > 0));
-  const featured = products.filter((p) => p.isFeatured);
-  const rates = (featured.length ? featured : products).slice(0, 7);
+  const priced = products.filter((p) => p.variants[0].price > 0);
+  const featured = priced.filter((p) => p.isFeatured);
+  const rates = (featured.length ? featured : priced).slice(0, 7);
+  // ছবি ছাড়া ফল হোমপেজে ফাঁকা দেখায়, সেগুলো তালিকার পেজে থাকে
+  const inSeason = (await get("/products?inSeason=true")).filter((p) => p.images.length);
+  const within = (list, c) => list.filter((p) => (p.category.parent ?? p.category).slug === c.slug);
   const groups = categories
-    .map((c) => ({ ...c, products: products.filter((p) => p.category.slug === c.slug) }))
-    .filter((c) => c.products.length);
+    .filter((c) => !c.parentId)
+    .map((c) => ({ ...c, all: within(products, c), products: within(priced, c) }))
+    .filter((c) => c.all.length);
   // অল্প ফলের ক্যাটাগরি আলাদা সারিতে ফাঁকা দেখায়, তাই সেগুলো এক তালিকায় যায়
   const rows = groups.filter((c) => c.products.length >= 4);
   const others = groups.filter((c) => c.products.length < 4).flatMap((c) => c.products);
@@ -68,12 +73,15 @@ export default async function Home() {
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-6">
           {groups.map((c) => (
             <Link key={c.id} href={`/products?category=${c.slug}`} className="group">
-              <FruitImage src={c.products.find((p) => p.images[0])?.images[0].url} alt="" className="aspect-[3/2]" />
+              <FruitImage src={(c.products.length ? c.products : c.all).findLast((p) => p.images[0])?.images[0].url} alt="" className="aspect-[3/2]" />
               <p className="mt-2 font-medium group-hover:underline">{c.name}</p>
+              <p className="text-sm text-muted-foreground">{c.all.length} {c.all.length === 1 ? "item" : "items"}</p>
             </Link>
           ))}
         </div>
       </section>
+
+      {inSeason.length >= 4 && <Shelf title="In season now" href="/products?inSeason=true" products={inSeason.slice(0, inSeason.length < 8 ? 4 : 8)} />}
 
       {offers.length >= 4 && <Shelf title="On offer today" href="/offers" products={offers.slice(0, 4)} offer />}
 
@@ -92,7 +100,7 @@ export default async function Home() {
       {rows.map((c) => (
         <Shelf key={c.id} title={c.name} href={`/products?category=${c.slug}`} products={c.products.slice(0, 4)} />
       ))}
-      {others.length > 0 && <Shelf title={rows.length ? "More fruits" : "All fruits"} href="/products" products={others.slice(0, 8)} />}
+      {(others.length >= 4 || !rows.length) && others.length > 0 && <Shelf title={rows.length ? "More fruits" : "All fruits"} href="/products" products={others.slice(0, 8)} />}
 
       {faqs.length > 0 && (
         <section className="grid gap-6 lg:grid-cols-[1fr_2fr]">

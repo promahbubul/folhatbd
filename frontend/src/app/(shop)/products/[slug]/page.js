@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
+import { Breadcrumb, categoryTrail } from "@/components/shop/breadcrumb";
 import { TrackView } from "@/components/shop/meta-pixel";
 import { ProductGrid } from "@/components/shop/product-card";
-import { Contents, Gallery, PurchasePanel } from "@/components/shop/product-detail";
+import { AskPanel, Contents, Gallery, PurchasePanel } from "@/components/shop/product-detail";
 import { RatingLine, ReviewList } from "@/components/shop/reviews";
 import { get, SITE_URL } from "@/lib/server-api";
 
@@ -11,7 +12,7 @@ export async function generateMetadata({ params }) {
   const p = await load(params);
   if (!p) return { title: "Not found" };
   const v = p.variants[0];
-  const title = `${p.name}, ${v.label} ৳${v.price}`;
+  const title = v.price ? `${p.name}, ${v.label} ৳${v.price}` : p.name;
   const description = p.description ?? undefined;
   return {
     title,
@@ -26,7 +27,11 @@ export default async function ProductPage({ params }) {
   if (!product) notFound();
   const settings = await get("/settings");
   const facts = [["Origin", product.origin], ["Taste", product.taste], ["Season", product.season]].filter(([, v]) => v);
-  const related = (await get(`/products?category=${product.category.slug}`)).filter((p) => p.id !== product.id).slice(0, 4);
+  const { category } = product;
+  // একই ক্যাটাগরির ফল আগে, কম পড়লে বড় ক্যাটাগরি থেকে
+  const near = (p) => p.category.slug === category.slug;
+  const related = (await get(`/products?category=${(category.parent ?? category).slug}`)).filter((p) => p.id !== product.id).sort((a, b) => near(b) - near(a)).slice(0, 4);
+  const priced = product.variants[0].price > 0;
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -46,8 +51,10 @@ export default async function ProductPage({ params }) {
 
   return (
     <div className="space-y-12">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
-      <TrackView event="ViewContent" data={{ content_ids: product.variants.map((v) => String(v.id)), content_name: product.name, content_type: "product", value: product.variants[0].price, currency: "BDT" }} />
+ {priced && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />}
+      <TrackView event="ViewContent" data={{ content_ids: product.variants.map((v) => String(v.id)), content_name: product.name, content_type: "product", ...(priced && { value: product.variants[0].price, currency: "BDT" }) }} />
+      <div className="space-y-5">
+      <Breadcrumb items={[...categoryTrail(category), [product.name]]} />
       <div className="grid gap-6 md:grid-cols-2 md:gap-12 lg:grid-cols-[1fr_1.1fr]">
         <Gallery product={product} />
         <div className="space-y-6">
@@ -55,7 +62,7 @@ export default async function ProductPage({ params }) {
             <h1 className="text-2xl font-bold sm:text-3xl">{product.name}</h1>
             <RatingLine reviews={product.reviews} href="#reviews" />
           </div>
-          <PurchasePanel product={product} settings={settings} />
+          {priced ? <PurchasePanel product={product} settings={settings} /> : <AskPanel product={product} settings={settings} />}
           <Contents product={product} />
           {facts.length > 0 && (
             <dl className="divide-y border-y">
@@ -71,10 +78,11 @@ export default async function ProductPage({ params }) {
           )}
         </div>
       </div>
+      </div>
       <ReviewList reviews={product.reviews} />
       {related.length > 0 && (
         <section className="space-y-4">
-          <h2 className="text-xl font-bold">More from {product.category.name}</h2>
+          <h2 className="text-xl font-bold">You may also like</h2>
           <ProductGrid products={related} />
         </section>
       )}

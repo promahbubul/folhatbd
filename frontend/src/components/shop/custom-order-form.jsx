@@ -13,11 +13,11 @@ import { api } from "@/lib/api";
 import { customOrderSchema } from "@/lib/schemas";
 import { track } from "@/lib/tracking";
 
-export function CustomOrderForm() {
+export function CustomOrderForm({ fruit }) {
   const router = useRouter();
   const { control, handleSubmit } = useForm({
     resolver: zodResolver(customOrderSchema),
-    defaultValues: { customerName: "", phone: "", address: "", details: "" },
+    defaultValues: { customerName: "", phone: "", address: "", details: fruit ? `${fruit}: ` : "" },
   });
   const send = useMutation({
     mutationFn: (values) => api.post("/custom-orders", values),

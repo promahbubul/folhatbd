@@ -4,7 +4,7 @@ import { assertNotBlocked, createOrder } from "../lib/orders.js";
 import { findCoupon } from "../lib/pricing.js";
 import { prisma } from "../lib/prisma.js";
 import { productReviews } from "../lib/reviews.js";
-import { packsLeft } from "../lib/stock.js";
+import { liveCategory, packsLeft } from "../lib/stock.js";
 import { notifyCustomOrder, notifyMessage, notifyOrder } from "../lib/telegram.js";
 import { customOrderCode, getSettings, HttpError } from "../lib/utils.js";
 import { limit } from "../middleware/index.js";
@@ -23,9 +23,10 @@ const productSelect = {
   storageTips: true,
   taste: true,
   season: true,
+  months: true,
   isFeatured: true,
   updatedAt: true,
-  category: { select: { name: true, slug: true } },
+  category: { select: { name: true, slug: true, parent: { select: { name: true, slug: true } } } },
   images: { select: { url: true }, orderBy: { sortOrder: "asc" } },
   variants: {
     where: { isActive: true },
@@ -36,12 +37,21 @@ const productSelect = {
   preorder: true,
   components: { select: { quantity: true, component: { select: { name: true, unit: true, stock: true, preorder: true } } }, orderBy: { id: "asc" } },
 };
-const forCustomer = ({ stock, preorder, variants, components, ...product }) => ({
+const forCustomer = ({ stock, preorder, variants, components, months, ...product }) => ({
   ...product,
   contents: components.map((c) => ({ name: c.component.name, unit: c.component.unit, quantity: c.quantity.toNumber() })),
-  variants: variants.map(({ size, ...v }) => ({ ...v, stock: packsLeft({ stock, preorder, components }, size) })),
+  months: months ?? [],
+  // দাম বসানো প্যাক থাকলে শুধু সেগুলোই দেখায়। একটাও না থাকলে price 0 যায়, সাইটে তখন "Price on request"।
+  variants: (variants.some((v) => v.price) ? variants.filter((v) => v.price) : variants).map(({ size, ...v }) => ({
+    ...v,
+    stock: v.price ? packsLeft({ stock, preorder, components }, size) : 0,
+  })),
 });
-const visible = { isActive: true, category: { isActive: true }, variants: { some: { isActive: true } } };
+const visible = { isActive: true, category: liveCategory, variants: { some: { isActive: true } } };
+const inSeasonNow = (p) => p.months?.includes(Number(new Date().toLocaleDateString("en-US", { timeZone: "Asia/Dhaka", month: "numeric" })));
+// কেনা যায় এমন ফল আগে, তারপর স্টক শেষ, তারপর দাম বসানো হয়নি এমন (ছবি আছে এমনগুলো আগে)
+const rank = (p) => (p.variants.some((v) => v.stock > 0) ? 0 : p.variants[0].price ? 1 : p.images.length ? 2 : 3);
+const byRank = (a, b) => rank(a) - rank(b);
 
 publicRoutes.get("/settings", async (_req, res) => {
   const { id: _id, ...settings } = await getSettings();
@@ -61,19 +71,50 @@ publicRoutes.get("/areas", async (_req, res) => {
 publicRoutes.get("/categories", async (_req, res) => {
   res.json(
     await prisma.category.findMany({
-      where: { isActive: true },
-      select: { id: true, name: true, slug: true, emoji: true },
+      where: liveCategory,
+      select: { id: true, name: true, slug: true, emoji: true, parentId: true },
       orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
     }),
   );
 });
 
+// মেনুর জন্য: বড় ক্যাটাগরি → ভেতরের ক্যাটাগরি → ফলের নাম। খালি ক্যাটাগরি যায় না।
+publicRoutes.get("/menu", async (_req, res) => {
+  const [categories, products] = await Promise.all([
+    prisma.category.findMany({ where: liveCategory, orderBy: [{ sortOrder: "asc" }, { id: "asc" }] }),
+    prisma.product.findMany({
+      where: visible,
+      select: { name: true, slug: true, months: true, categoryId: true, images: { select: { url: true }, orderBy: { sortOrder: "asc" }, take: 1 } },
+      orderBy: { id: "asc" },
+    }),
+  ]);
+  const fruitsOf = (id) => products.filter((p) => p.categoryId === id);
+  const names = (list) => list.map(({ name, slug }) => ({ name, slug }));
+  res.json(
+    categories
+      .filter((c) => !c.parentId)
+      .map((c) => {
+        const children = categories.filter((x) => x.parentId === c.id);
+        const all = [c, ...children].flatMap((x) => fruitsOf(x.id));
+        return {
+          name: c.name,
+          slug: c.slug,
+          count: all.length,
+          fruits: names(fruitsOf(c.id)),
+          children: children.map((x) => ({ name: x.name, slug: x.slug, fruits: names(fruitsOf(x.id)) })).filter((x) => x.fruits.length),
+          inSeason: all.filter((p) => inSeasonNow(p) && p.images[0]).slice(0, 4).map(({ name, slug, images }) => ({ name, slug, image: images[0].url })),
+        };
+      })
+      .filter((c) => c.count),
+  );
+});
+
 publicRoutes.get("/products", async (req, res) => {
-  const { category, q, sort, featured, offers } = productQuery.parse(req.query);
+  const { category, q, sort, featured, offers, inSeason } = productQuery.parse(req.query);
   const rows = await prisma.product.findMany({
     where: {
       ...visible,
-      category: { isActive: true, ...(category && { slug: category }) },
+      ...(category && { AND: { category: { OR: [{ slug: category }, { parent: { slug: category } }] } } }),
       ...(q && { OR: [{ name: { contains: q } }, { slug: { contains: q } }, { origin: { contains: q } }] }),
       ...(featured && { isFeatured: true }),
     },
@@ -81,10 +122,10 @@ publicRoutes.get("/products", async (req, res) => {
     orderBy: { id: "desc" },
   });
   const hasOffer = (p) => p.variants.some((v) => v.comparePrice > v.price && v.stock > 0);
-  const products = rows.map(forCustomer).filter((p) => !offers || hasOffer(p));
+  const products = rows.map(forCustomer).filter((p) => (!offers || hasOffer(p)) && (!inSeason || inSeasonNow(p))).sort(byRank);
   const minPrice = (p) => Math.min(...p.variants.map((v) => v.price));
-  if (sort === "price-asc") products.sort((a, b) => minPrice(a) - minPrice(b));
-  if (sort === "price-desc") products.sort((a, b) => minPrice(b) - minPrice(a));
+  const direction = { "price-asc": 1, "price-desc": -1 }[sort];
+  if (direction) products.sort((a, b) => !minPrice(a) - !minPrice(b) || direction * (minPrice(a) - minPrice(b)));
   res.json(products);
 });
 
@@ -100,7 +141,7 @@ publicRoutes.get("/products/:slug", async (req, res) => {
 // অ্যাডের পেজ
 publicRoutes.get("/landings/:slug", async (req, res) => {
   const landing = await prisma.landing.findFirst({
-    where: { slug: req.params.slug, isActive: true, product: visible },
+    where: { slug: req.params.slug, isActive: true, product: { ...visible, variants: { some: { isActive: true, price: { gt: 0 } } } } },
     select: { slug: true, title: true, subtitle: true, image: true, body: true, product: { select: productSelect } },
   });
   if (!landing) throw new HttpError(404, "Page not found");
