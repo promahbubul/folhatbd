@@ -37,7 +37,7 @@ export default async function ProductPage({ params }) {
     "@type": "Product",
     name: product.name,
     description: product.description ?? undefined,
-    image: product.images.map((i) => SITE_URL + i.url),
+    image: product.images.map((i) => new URL(i.url, SITE_URL).href),
     // আসল রিভিউ থাকলেই শুধু রেটিং যায়
     ...(product.reviews.count > 0 && { aggregateRating: { "@type": "AggregateRating", ratingValue: product.reviews.average, reviewCount: product.reviews.count } }),
     offers: product.variants.map((v) => ({

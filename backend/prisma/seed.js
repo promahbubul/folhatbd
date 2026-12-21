@@ -1,5 +1,6 @@
 // বারবার চালানো নিরাপদ: ক্যাটালগ খালি থাকলেই শুধু নমুনা ফল যোগ হয়।
 import { auth } from "../src/lib/auth.js";
+import { moveToCloud } from "../src/lib/images.js";
 import { prisma } from "../src/lib/prisma.js";
 import { copyFile, mkdir, readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -215,6 +216,7 @@ try {
   await seedFruits();
   await seedFruitPhotos();
   await seedCombo();
+  await moveToCloud();
 } catch (err) {
   console.error(err);
   process.exitCode = 1;

@@ -1,11 +1,10 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import path from "node:path";
 import { Router } from "express";
 import multer from "multer";
 import { nanoid } from "nanoid";
 import sharp from "sharp";
+import { storeImage } from "../lib/images.js";
 import { prisma } from "../lib/prisma.js";
-import { getSettings, HttpError, uploadDir } from "../lib/utils.js";
+import { getSettings, HttpError } from "../lib/utils.js";
 import { allow, recordActivity, requireStaff } from "../middleware/index.js";
 import * as s from "../schemas/index.js";
 import { businessRoutes } from "./business.js";
@@ -200,10 +199,12 @@ adminRoutes.post("/uploads", upload.single("image"), async (req, res) => {
   } catch {
     throw new HttpError(400, "This file isn't a valid photo");
   }
-  const filename = `${nanoid()}.webp`;
-  await mkdir(uploadDir, { recursive: true });
-  await writeFile(path.join(uploadDir, filename), image);
-  res.status(201).json({ url: `/uploads/${filename}` });
+  try {
+    res.status(201).json({ url: await storeImage(image, nanoid()) });
+  } catch (err) {
+    console.error("Upload error:", err.message);
+    throw new HttpError(502, "The photo couldn't be saved. Please try again.");
+  }
 });
 
 // ---------- সেটিংস ----------

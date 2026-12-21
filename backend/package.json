@@ -19,6 +19,7 @@
     "@prisma/adapter-mariadb": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "better-auth": "^1.7.31",
+    "cloudinary": "^2.12.0",
     "compression": "^1.8.2",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",

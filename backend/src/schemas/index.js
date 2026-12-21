@@ -1,3 +1,4 @@
+import { isImageUrl } from "../lib/images.js";
 import { z } from "zod";
 import { addDays, dhakaDay } from "../lib/utils.js";
 
@@ -94,6 +95,7 @@ export const productQuery = z.object({
 });
 
 // ---------- অ্যাডমিন ----------
+const photo = z.string("Choose a photo").refine(isImageUrl, "Choose a photo");
 export const categoryInput = z.object({
   name: text(100).min(1, "Enter a name"),
   slug,
@@ -135,7 +137,7 @@ export const productInput = z.object({
   preorder: z.boolean().default(false),
   isActive: z.boolean().default(true),
   isFeatured: z.boolean().default(false),
-  images: z.array(z.string().regex(/^\/uploads\/[\w-]+\.webp$/)).max(8).default([]),
+  images: z.array(photo).max(8).default([]),
   // কম্বো হলে এক প্যাকে যা যা যায়
   components: z
     .array(z.object({ componentId: id, quantity }))
@@ -214,7 +216,7 @@ export const bannerInput = z.object({
   subtitle: optional(190),
   buttonText: text(40).min(1, "Enter the button text"),
   link: text(190).regex(/^\/(?!\/)/, "Links must start with /"),
-  image: z.string("Choose a photo").regex(/^\/uploads\/[\w-]+\.webp$/, "Choose a photo"),
+  image: photo,
   sortOrder: z.coerce.number().int().default(0),
   isActive: z.boolean().default(true),
 });
@@ -278,7 +280,7 @@ export const landingInput = z.object({
   slug,
   title: text(150).min(1, "Enter a title"),
   subtitle: optional(500),
-  image: z.union([blank, z.null(), z.string().regex(/^\/uploads\/[\w-]+\.webp$/, "Choose a photo")]).default(null),
+  image: z.union([blank, z.null(), photo]).default(null),
   body: optional(20_000),
   productId: z.coerce.number("Choose a fruit").int().positive("Choose a fruit"),
   isActive: z.boolean().default(true),

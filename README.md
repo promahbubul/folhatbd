@@ -28,7 +28,7 @@
 
 - `pnpm db:temp` (backend): MySQL ছাড়াই পরীক্ষার জন্য অস্থায়ী ডাটাবেজ। বন্ধ করলে ডেটা মুছে যায়।
 - পাসওয়ার্ড বদলাতে অ্যাডমিনে My account। ভুলে গেলে `.env`-এ `ADMIN_EMAIL` ও নতুন `ADMIN_PASSWORD` দিয়ে `pnpm db:seed` চালান, তারপর মুছে দিন।
-- ফলের ছবি `backend/uploads/`-এ থাকে। ডাটাবেজের সাথে এটিও ব্যাকআপ রাখুন।
+- ফলের ছবি Cloudinary-তে থাকে (`.env`-এর `CLOUDINARY_…`)। সেগুলো খালি থাকলে ছবি `backend/uploads/`-এ থাকে। পরে Cloudinary চালু করলে `pnpm db:seed` পুরোনো ছবি তুলে ঠিকানা বদলে দেয়।
 
 - ফলের ছবির উৎস ও লাইসেন্স: `backend/prisma/photos/SOURCES.md`। CC BY ছবিতে ফটোগ্রাফারের নাম দেওয়া বাধ্যতামূলক, তাই `/photo-credits` পেজটি রাখতে হবে
 
@@ -60,7 +60,7 @@
 ## পরীক্ষা
 
 আসল ডাটাবেজে চালাবেন না। `pnpm db:temp` দিয়ে খালি ডাটাবেজ চালু করুন, তারপর অন্য টার্মিনালে:
-`DATABASE_URL="mysql://root@127.0.0.1:3307/folhat_test"`, `ADMIN_EMAIL=admin@test.local`, `ADMIN_PASSWORD=test-pass-123`, `PORT=5001` সেট করে
+`DATABASE_URL="mysql://root@127.0.0.1:3307/folhat_test"`, `ADMIN_EMAIL=admin@test.local`, `ADMIN_PASSWORD=test-pass-123`, `PORT=5001`, আর `CLOUDINARY_CLOUD_NAME=` (খালি, যাতে টেস্টের ছবি Cloudinary-তে না যায়) সেট করে
 `pnpm db:deploy`, `pnpm db:seed`, `pnpm start`, আর শেষে আরেক টার্মিনালে `pnpm test`।
 
 ## Telegram-এ নতুন অর্ডারের মেসেজ
