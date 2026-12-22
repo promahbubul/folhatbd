@@ -42,7 +42,7 @@ export default async function LandingPage({ params }) {
     <div className="space-y-12">
       <TrackView event="ViewContent" data={{ content_ids: product.variants.map((v) => String(v.id)), content_name: product.name, content_type: "product", value: variant.price, currency: "BDT" }} />
       <section className="grid items-center gap-6 md:grid-cols-2 md:gap-12">
-        <FruitImage priority src={page.image ?? product.images[0]?.url} alt={product.name} className="w-full rounded-md" />
+        <FruitImage priority src={page.image ?? product.images[0]?.url} alt={product.name} className="w-full rounded-xl shadow-card" />
         <div className="space-y-4">
           <div>
             <h1 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">{page.title}</h1>

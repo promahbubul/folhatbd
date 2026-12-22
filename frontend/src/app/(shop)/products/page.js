@@ -1,3 +1,4 @@
+import { Leaf } from "lucide-react";
 import Link from "next/link";
 import { Breadcrumb } from "@/components/shop/breadcrumb";
 import { ProductGrid } from "@/components/shop/product-card";
@@ -40,30 +41,34 @@ export default async function Products({ searchParams }) {
 
   const chip = (slug, label) => {
     const active = params.category === slug;
-    return <Link key={label} href={link({ category: slug, q: undefined })} aria-current={active ? "page" : undefined} className={cn("shrink-0 rounded-full border px-4 py-1.5 whitespace-nowrap transition-colors hover:border-primary hover:text-primary", active && "border-primary bg-primary text-primary-foreground hover:text-primary-foreground")}>{label}</Link>;
+    return <Link key={label} href={link({ category: slug, q: undefined })} aria-current={active ? "page" : undefined} className={cn("shrink-0 rounded-full border bg-card px-4 py-1.5 font-medium whitespace-nowrap shadow-xs transition-colors hover:border-primary/50 hover:text-primary", active && "border-primary bg-primary text-primary-foreground hover:text-primary-foreground")}>{label}</Link>;
   };
 
   return (
     <div className="space-y-5">
       <Breadcrumb items={[["All fruits", category || params.q || params.inSeason ? "/products" : undefined], ...(parent ? [[parent.name, `/products?category=${parent.slug}`]] : []), ...(category || params.q || params.inSeason ? [[heading]] : [])]} />
       <div className="flex flex-wrap items-baseline gap-x-3">
-        <h1 className="text-3xl font-bold tracking-tight">{heading}</h1>
-        <p className="text-muted-foreground">{products.length} {products.length === 1 ? "fruit" : "fruits"}</p>
+        <h1 className="text-3xl font-bold sm:text-4xl">{heading}</h1>
+        <p className="rounded-full bg-secondary px-2.5 py-0.5 text-sm font-semibold text-primary">{products.length} {products.length === 1 ? "fruit" : "fruits"}</p>
       </div>
       <nav aria-label="Categories" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
         {chip(allSlug, "All")}
         {chips.map((c) => chip(c.slug, c.name))}
       </nav>
-      <nav aria-label="Sort" className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-        <Link href={link({ inSeason: params.inSeason ? undefined : "true" })} aria-current={params.inSeason ? "true" : undefined} className={params.inSeason ? "font-semibold text-primary underline underline-offset-4" : "text-muted-foreground hover:text-foreground"}>In season now</Link>
-        <span aria-hidden className="text-border">|</span>
-        {SORTS.map(([value, label]) => {
-          const active = (params.sort ?? "new") === value;
-          return <Link key={value} href={link({ sort: value })} aria-current={active ? "true" : undefined} className={active ? "font-semibold text-primary underline underline-offset-4" : "text-muted-foreground hover:text-foreground"}>{label}</Link>;
-        })}
+      <nav aria-label="Sort" className="flex flex-wrap items-center justify-between gap-3 border-y py-3 text-sm">
+        <Link href={link({ inSeason: params.inSeason ? undefined : "true" })} aria-current={params.inSeason ? "true" : undefined} className={cn("flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-medium transition-colors", params.inSeason ? "border-leaf bg-leaf text-white" : "bg-card text-muted-foreground hover:border-leaf hover:text-leaf")}><Leaf className="size-4" /> In season now</Link>
+        <span className="flex items-center gap-1">
+          <span className="mr-1 hidden text-muted-foreground sm:inline">Sort by</span>
+          <span className="flex rounded-lg bg-muted p-1">
+            {SORTS.map(([value, label]) => {
+              const active = (params.sort ?? "new") === value;
+              return <Link key={value} href={link({ sort: value })} aria-current={active ? "true" : undefined} className={cn("rounded-md px-2.5 py-1 whitespace-nowrap transition-colors", active ? "bg-card font-semibold text-primary shadow-xs" : "text-muted-foreground hover:text-foreground")}>{label.replace("Price: ", "")}</Link>;
+            })}
+          </span>
+        </span>
       </nav>
       {products.length ? <ProductGrid products={products} /> : (
-        <Empty className="border">
+        <Empty className="rounded-xl border bg-card">
           <EmptyHeader>
             <EmptyTitle>No fruits found</EmptyTitle>
             <EmptyDescription>Try another name, or ask for it in a custom order.</EmptyDescription>

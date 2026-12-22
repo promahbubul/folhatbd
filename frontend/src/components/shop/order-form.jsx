@@ -23,8 +23,8 @@ import { useRecentOrders } from "@/store/recent-orders";
 const ANY = "ANY";
 
 const Step = ({ n, children }) => (
-  <h2 className="flex items-center gap-3 border-b pb-3 text-lg font-bold">
-    <span className="flex size-7 items-center justify-center rounded-full bg-primary text-sm text-primary-foreground">{n}</span>{children}
+  <h2 className="flex items-center gap-3 border-b border-dashed pb-3 text-lg font-bold [&:not(:first-child)]:mt-4">
+    <span className="flex size-8 items-center justify-center rounded-full bg-secondary text-sm font-bold text-primary ring-1 ring-primary/30">{n}</span>{children}
   </h2>
 );
 const LEAD_DELAY = 2000;
@@ -94,7 +94,7 @@ export function OrderForm({ settings, areas, methods, lines, subtotal, hasProble
 
   return (
     <form onSubmit={handleSubmit((v) => !busy && order.mutate(v))} noValidate className={cn("grid items-start gap-8 lg:grid-cols-[1fr_24rem]", className)}>
-      <FieldGroup className="gap-6">
+      <FieldGroup className="gap-6 rounded-xl border bg-card p-5 shadow-card sm:p-7">
         <Step n={1}>Your details</Step>
         <TextField control={control} name="customerName" label="Your name" autoComplete="name" className="h-11" />
         <TextField control={control} name="phone" label="Mobile number" type="tel" inputMode="tel" autoComplete="tel" placeholder="01XXXXXXXXX" description="We will call this number to confirm. If you don't finish the order, we may call once to help." className="h-11" />
@@ -108,7 +108,7 @@ export function OrderForm({ settings, areas, methods, lines, subtotal, hasProble
               <FieldLegend variant="label">Delivery area</FieldLegend>
               <RadioGroup value={field.value} onValueChange={(v) => { field.onChange(v); setValue("areaId", ANY); }} className="sm:grid-cols-2">
                 {Object.entries(ZONES).map(([value, label]) => (
-                  <FieldLabel key={value} htmlFor={value} className="flex w-full cursor-pointer items-center gap-3 rounded border bg-card p-3">
+                  <FieldLabel key={value} htmlFor={value} className="flex w-full cursor-pointer items-center gap-3 rounded-lg border bg-card p-3.5">
                     <RadioGroupItem id={value} value={value} />
                     {label}
                     <span className="ml-auto font-semibold">{chargeOf(value, charges[value])}</span>
@@ -138,7 +138,7 @@ export function OrderForm({ settings, areas, methods, lines, subtotal, hasProble
                 <FieldLegend variant="label">How do you want to pay?</FieldLegend>
                 <RadioGroup value={field.value} onValueChange={field.onChange} className="grid-cols-2">
                   {payments.map((type) => (
-                    <FieldLabel key={type} htmlFor={type} className="flex w-full cursor-pointer items-center gap-3 rounded border bg-card p-3 first:col-span-2">
+                    <FieldLabel key={type} htmlFor={type} className="flex w-full cursor-pointer items-center gap-3 rounded-lg border bg-card p-3.5 first:col-span-2">
                       <RadioGroupItem id={type} value={type} />
                       {PAYMENT[type]}
                     </FieldLabel>
@@ -149,7 +149,7 @@ export function OrderForm({ settings, areas, methods, lines, subtotal, hasProble
           />
         )}
       </FieldGroup>
-      <aside className="space-y-3 rounded-md border bg-muted/50 p-5 lg:sticky lg:top-36">
+      <aside className="space-y-3 rounded-xl border bg-card p-5 shadow-card lg:sticky lg:top-36">
         <h2 className="text-lg font-semibold">Your order</h2>
         {summary}
         <CouponBox coupon={coupon} short={price.toCoupon} phone={phoneSchema.safeParse(phone).data} onChange={setCoupon} />
@@ -157,10 +157,10 @@ export function OrderForm({ settings, areas, methods, lines, subtotal, hasProble
           <div className="flex justify-between"><dt>Subtotal</dt><dd>{taka(subtotal)}</dd></div>
           {price.discount > 0 && <div className="flex justify-between text-brand"><dt>Coupon discount</dt><dd>{taka(-price.discount)}</dd></div>}
           <div className="flex justify-between"><dt>Delivery</dt><dd>{price.delivery ? taka(price.delivery) : "Free"}</dd></div>
-          <div className="flex justify-between pt-1 text-xl font-bold"><dt>Total</dt><dd>{taka(price.total)}</dd></div>
+          <div className="mt-2 flex justify-between border-t pt-3 text-xl font-bold"><dt>Total</dt><dd className="text-primary">{taka(price.total)}</dd></div>
         </dl>
         {price.toFree > 0 && price.delivery > 0 && <p className="text-sm text-muted-foreground">Add {taka(price.toFree)} more for free delivery.</p>}
-        <Button type="submit" size="lg" className="h-12 w-full text-base" disabled={busy || hasProblem}>
+        <Button type="submit" size="lg" className="h-12 w-full text-base shadow-lift" disabled={busy || hasProblem}>
           {busy && <Spinner />} {hasProblem ? "Fix the stock issue first" : "Confirm order"}
         </Button>
         <p className="text-center text-sm text-muted-foreground">{paymentMethod === "COD" ? "Pay in cash when your fruit arrives." : `Confirm first. The next page shows our ${paymentMethod === "BANK" ? "bank account" : `${PAYMENT[paymentMethod]} number`}.`}</p>

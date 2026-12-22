@@ -1,4 +1,4 @@
-import { ArrowRight, HandCoins, RefreshCcw, Store, Truck } from "lucide-react";
+import { ArrowRight, HandCoins, MessageSquareText, RefreshCcw, Store, Truck } from "lucide-react";
 import Link from "next/link";
 import { FaqList } from "@/components/shop/faq-list";
 import { FruitImage } from "@/components/shop/fruit-image";
@@ -26,10 +26,10 @@ function Heading({ title, note, href, link = "View all" }) {
   return (
     <div className="mb-5 flex items-end justify-between gap-4">
       <div>
-        <h2 className="text-2xl font-bold tracking-tight">{title}</h2>
-        {note && <p className="mt-0.5 text-muted-foreground">{note}</p>}
+        <h2 className="text-2xl font-bold sm:text-[1.7rem]">{title}</h2>
+        {note && <p className="mt-1 text-muted-foreground">{note}</p>}
       </div>
-      {href && <Link href={href} className="group flex shrink-0 items-center gap-1 text-sm font-semibold text-primary">{link}<ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" /></Link>}
+      {href && <Link href={href} className="group flex shrink-0 items-center gap-1 rounded-full border border-primary/25 px-3.5 py-1.5 text-sm font-semibold text-primary transition-colors hover:bg-secondary">{link}<ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" /></Link>}
     </div>
   );
 }
@@ -74,28 +74,29 @@ export default async function Home() {
       <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
         {banners.length > 0 && <Hero banners={banners} />}
         {rates.length > 0 && (
-          <section className="rounded-md border bg-card p-5">
-            <div className="flex items-baseline justify-between border-b-2 border-foreground pb-2">
+          <section className="flex flex-col overflow-hidden rounded-xl border bg-card shadow-card">
+            <div className="flex items-center justify-between bg-primary px-5 py-3.5 text-primary-foreground">
               <h2 className="text-lg font-bold">Today&apos;s rates</h2>
-              <p className="text-sm text-muted-foreground">Badamtoli, {shortDate(new Date())}</p>
+              <p className="flex items-center gap-1.5 text-sm text-primary-foreground/85"><span className="size-2 animate-pulse rounded-full bg-white" />Badamtoli, {shortDate(new Date())}</p>
             </div>
-            <ul className="divide-y">
+            <ul className="flex-1 divide-y divide-dashed px-5">
               {rates.map((p) => (
                 <li key={p.id}>
-                  <Link href={`/products/${p.slug}`} className="flex items-baseline gap-2 py-2.5 hover:text-primary">
+                  <Link href={`/products/${p.slug}`} className="flex items-baseline gap-2 py-2.5 transition-colors hover:text-primary">
                     <span className="font-medium">{p.name}</span>
                     <span className="text-sm text-muted-foreground">{p.variants[0].label}</span>
-                    <span className="ml-auto font-semibold tabular-nums">{taka(p.variants[0].price)}</span>
+                    <span className="ml-auto font-bold text-primary tabular-nums">{taka(p.variants[0].price)}</span>
                   </Link>
                 </li>
               ))}
             </ul>
+            <Link href="/products" className="flex items-center justify-center gap-1 border-t bg-muted/60 py-3 text-sm font-semibold text-primary hover:bg-secondary">See all prices <ArrowRight className="size-4" /></Link>
           </section>
         )}
-        <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-md border bg-border lg:col-span-2 lg:grid-cols-4">
+        <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border shadow-card lg:col-span-2 lg:grid-cols-4">
           {promises(settings).map(([Icon, title, text]) => (
             <li key={title} className="flex flex-col gap-2 bg-card p-3.5 sm:flex-row sm:items-center sm:gap-3 sm:p-4">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-primary"><Icon className="size-5" /></span>
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary"><Icon className="size-5" /></span>
               <span className="min-w-0 leading-snug"><span className="block font-semibold">{title}</span><span className="block text-sm text-muted-foreground">{text}</span></span>
             </li>
           ))}
@@ -106,11 +107,11 @@ export default async function Home() {
         <Heading title="Shop by category" />
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 lg:gap-6">
           {groups.map((c) => (
-            <Link key={c.id} href={`/products?category=${c.slug}`} className="group relative block overflow-hidden rounded-md">
-              <FruitImage src={(c.products.length ? c.products : c.all).findLast((p) => p.images[0])?.images[0].url} alt="" className="aspect-[4/3] rounded-md transition-transform duration-500 group-hover:scale-[1.04] sm:aspect-[3/2]" />
-              <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-linear-to-t from-black/75 to-transparent p-3 pt-12 text-white sm:p-4 sm:pt-14">
-                <span className="text-lg leading-tight font-bold sm:text-xl">{c.name}</span>
-                <span className="shrink-0 text-sm text-white/85">{c.all.length}</span>
+            <Link key={c.id} href={`/products?category=${c.slug}`} className="group relative block overflow-hidden rounded-xl shadow-card">
+              <FruitImage src={(c.products.length ? c.products : c.all).findLast((p) => p.images[0])?.images[0].url} alt="" className="aspect-[4/3] transition-transform duration-500 group-hover:scale-[1.04] sm:aspect-[3/2]" />
+              <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-linear-to-t from-black/80 via-black/30 to-transparent p-3 pt-14 text-white sm:p-4 sm:pt-16">
+                <span><span className="block text-lg leading-tight font-bold sm:text-xl">{c.name}</span><span className="text-sm text-white/80">{c.all.length} fruits</span></span>
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/20 backdrop-blur transition-colors group-hover:bg-primary"><ArrowRight className="size-4" /></span>
               </span>
             </Link>
           ))}
@@ -121,12 +122,13 @@ export default async function Home() {
 
       {offers.length >= 4 && <Shelf title="On offer today" note="আজকের আড়তের দরে বাড়তি ছাড়" href="/offers" products={offerShown} offer />}
 
-      <section className="rounded-md bg-secondary px-6 py-8 sm:px-10">
-        <h2 className="text-2xl font-bold tracking-tight">How to order</h2>
-        <ol className="mt-6 grid gap-8 sm:grid-cols-3">
+      <section className="rounded-2xl border border-primary/10 bg-secondary px-6 py-9 sm:px-10">
+        <h2 className="text-2xl font-bold sm:text-[1.7rem]">How to order</h2>
+        <p className="mt-1 text-muted-foreground">তিন ধাপে অর্ডার, টাকা দেবেন ফল হাতে পেয়ে</p>
+        <ol className="mt-7 grid gap-4 sm:grid-cols-3">
           {STEPS.map(([title, text], i) => (
-            <li key={title} className="flex gap-4">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary font-bold text-primary-foreground">{i + 1}</span>
+            <li key={title} className="flex gap-4 rounded-xl bg-card p-5 shadow-card">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-lg font-bold text-primary-foreground">{i + 1}</span>
               <span><span className="block font-semibold">{title}</span><span className="mt-1 block text-muted-foreground">{text}</span></span>
             </li>
           ))}
@@ -145,12 +147,16 @@ export default async function Home() {
         </section>
       )}
 
-      <section className="flex flex-col items-start justify-between gap-5 rounded-md bg-footer px-6 py-8 text-white sm:px-10 md:flex-row md:items-center">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight">Need something else, or a large quantity?</h2>
-          <p className="mt-1 text-white/80">অফিস, অনুষ্ঠান বা দোকানের জন্য কোন ফল কতটুকু লাগবে লিখে পাঠান, আমরা দাম জানাব।</p>
+      <section className="relative flex flex-col items-start justify-between gap-6 overflow-hidden rounded-2xl bg-footer px-6 py-10 text-footer-foreground sm:px-10 md:flex-row md:items-center">
+        <span aria-hidden className="absolute -top-16 -right-10 size-56 rounded-full bg-primary/40 blur-3xl" />
+        <div className="relative flex gap-4">
+          <span className="hidden size-12 shrink-0 items-center justify-center rounded-xl bg-white/10 sm:flex"><MessageSquareText className="size-6" /></span>
+          <div>
+          <h2 className="text-2xl font-bold">Need something else, or a large quantity?</h2>
+          <p className="mt-1 text-footer-foreground/80">অফিস, অনুষ্ঠান বা দোকানের জন্য কোন ফল কতটুকু লাগবে লিখে পাঠান, আমরা দাম জানাব।</p>
+          </div>
         </div>
-        <Link href="/custom-order" className={buttonVariants({ size: "lg", variant: "secondary", className: "h-11 shrink-0 px-6 text-base" })}>Place a custom order</Link>
+        <Link href="/custom-order" className={buttonVariants({ size: "lg", variant: "secondary", className: "relative h-12 shrink-0 rounded-full px-7 text-base" })}>Place a custom order</Link>
       </section>
     </div>
   );

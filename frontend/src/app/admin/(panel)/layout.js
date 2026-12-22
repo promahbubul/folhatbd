@@ -64,11 +64,11 @@ function Nav({ role }) {
     if (!visible.length) return null;
     return (
       <SidebarGroup key={title} className="py-1">
-        <SidebarGroupLabel>{title}</SidebarGroupLabel>
+        <SidebarGroupLabel className="text-[0.7rem] font-semibold tracking-wider text-sidebar-foreground/55 uppercase">{title}</SidebarGroupLabel>
         <SidebarMenu>
           {visible.map(([href, label, Icon]) => (
             <SidebarMenuItem key={href}>
-              <SidebarMenuButton className="h-9 text-base" isActive={pathname === href} render={<Link href={href} onClick={() => setOpenMobile(false)} />}>
+              <SidebarMenuButton className="h-9 text-[0.95rem] data-active:bg-sidebar-primary data-active:font-semibold data-active:text-sidebar-primary-foreground data-active:shadow-xs" isActive={pathname === href} render={<Link href={href} onClick={() => setOpenMobile(false)} />}>
                 <Icon /> <span>{label}</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
@@ -105,9 +105,9 @@ export default function PanelLayout({ children }) {
   return (
     <SidebarProvider>
       <Sidebar className="print:hidden">
-        <SidebarHeader className="flex-row items-center gap-2 px-4 pt-4 pb-2"><LogoMark className="size-7" /><span className="text-lg font-bold">Folhat BD</span><span className="ml-auto rounded-sm bg-secondary px-1.5 py-0.5 text-xs font-medium text-primary">Admin</span></SidebarHeader>
+        <SidebarHeader className="flex-row items-center gap-2 border-b border-sidebar-border px-4 py-4"><LogoMark className="size-8" /><span className="text-lg font-bold text-sidebar-accent-foreground">Folhat BD</span><span className="ml-auto rounded-full bg-white/10 px-2 py-0.5 text-xs font-semibold capitalize text-sidebar-accent-foreground">{role}</span></SidebarHeader>
         <SidebarContent className="gap-0"><Nav role={role} /></SidebarContent>
-        <SidebarFooter>
+        <SidebarFooter className="border-t border-sidebar-border">
           <SidebarMenu>
             <SidebarMenuItem><SidebarMenuButton render={<Link href="/" target="_blank" />}><ExternalLink /> <span>View site</span></SidebarMenuButton></SidebarMenuItem>
             <SidebarMenuItem><SidebarMenuButton onClick={() => authClient.signOut()}><LogOut /> <span>Log out</span></SidebarMenuButton></SidebarMenuItem>
@@ -115,11 +115,12 @@ export default function PanelLayout({ children }) {
         </SidebarFooter>
       </Sidebar>
       <SidebarInset className="min-w-0">
-        <header className="sticky top-0 z-20 flex items-center gap-2 border-b bg-background/95 px-4 py-2.5 backdrop-blur print:hidden">
+        <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b bg-card/95 px-4 shadow-xs backdrop-blur print:hidden">
           <SidebarTrigger aria-label="Menu" />
-          <h1 className="text-lg font-bold tracking-tight">{link?.[1]}</h1>
+          <h1 className="text-lg font-bold">{link?.[1]}</h1>
+          <span className="ml-auto hidden text-sm text-muted-foreground sm:block">{session.user.name}</span>
         </header>
-        <div className="flex-1 space-y-5 p-4 md:p-6">{children}</div>
+        <div className="mx-auto w-full max-w-7xl flex-1 space-y-5 p-4 md:p-6 lg:p-8">{children}</div>
       </SidebarInset>
     </SidebarProvider>
   );

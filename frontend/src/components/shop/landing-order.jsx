@@ -28,7 +28,7 @@ export function LandingOrder({ product, settings, areas, methods, slug }) {
   };
 
   return (
-    <section ref={section} id="order" className="scroll-mt-20 space-y-6 rounded-md border p-5 sm:p-8" onFocusCapture={start}>
+    <section ref={section} id="order" className="scroll-mt-20 space-y-6 rounded-xl border bg-card p-5 shadow-card sm:p-8" onFocusCapture={start}>
       <div>
         <h2 className="text-2xl font-bold tracking-tight">Order now</h2>
         <p className="mt-1 text-muted-foreground">নাম, মোবাইল আর ঠিকানা দিন। আমরা কল করে কনফার্ম করব।</p>

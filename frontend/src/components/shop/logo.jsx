@@ -12,8 +12,8 @@ export function LogoMark({ className }) {
 
 export function Logo({ name, className }) {
   return (
-    <span className={cn("inline-flex items-center gap-2 text-xl font-bold md:text-2xl", className)}>
-      <LogoMark className="max-sm:hidden" />
+    <span className={cn("inline-flex items-center gap-2 text-lg font-bold tracking-tight sm:text-xl md:text-2xl", className)}>
+      <LogoMark className="size-7 sm:size-8" />
       {name}
     </span>
   );

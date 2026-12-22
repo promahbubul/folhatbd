@@ -22,13 +22,13 @@ export default async function OrderPlaced({ params }) {
         <h1 className="mt-4 text-3xl font-bold tracking-tight">{custom ? "We got your list" : "Order received"}</h1>
         <p className="mt-1 text-lg text-muted-foreground">{custom ? "We will call you with the price." : "Thank you. We will call you to confirm it."}</p>
       </div>
-      <div className="rounded-md border border-dashed bg-muted/50 p-5 text-center">
+      <div className="rounded-xl border border-dashed border-primary/30 bg-secondary/60 p-5 text-center">
         <p className="text-sm tracking-wide text-muted-foreground uppercase">Order code</p>
         <p className="mt-1 text-3xl font-bold tracking-widest select-all">{code}</p>
         <p className="mt-1 text-sm text-muted-foreground">Write this down or take a screenshot.</p>
       </div>
       {!custom && <OrderPayment code={code} />}
-      <section className="rounded-md border p-5">
+      <section className="rounded-xl border bg-card p-5 shadow-card">
         <h2 className="font-bold">What happens next</h2>
         <ol className="mt-4 space-y-4">
           {NEXT[custom ? "custom" : "order"].map(([title, text], i) => (

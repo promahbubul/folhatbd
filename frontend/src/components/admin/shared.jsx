@@ -79,7 +79,7 @@ export function PagedList({ path, labels, byDate, start = "ALL", children }) {
   const query = useAdmin(path, { page, q: q || undefined, date: date || undefined, status: status === "ALL" ? undefined : status });
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3 shadow-card">
         <div className="max-w-full overflow-x-auto">
           <Tabs value={status} onValueChange={(s) => setFilter({ ...filter, page: 1, status: s })}>
             <TabsList>
@@ -87,7 +87,7 @@ export function PagedList({ path, labels, byDate, start = "ALL", children }) {
             </TabsList>
           </Tabs>
         </div>
-        <Input type="search" value={q} onChange={(e) => setFilter({ ...filter, page: 1, q: e.target.value })} placeholder="Code, mobile or name" aria-label="Search orders" className="h-9 max-w-xs" />
+        <Input type="search" value={q} onChange={(e) => setFilter({ ...filter, page: 1, q: e.target.value })} placeholder="Code, mobile or name" aria-label="Search orders" className="h-9 max-w-xs lg:ml-auto" />
         {byDate && (
           <label className="flex items-center gap-2 text-sm">Deliver on <Input type="date" value={date} onChange={(e) => setFilter({ ...filter, page: 1, date: e.target.value })} className="h-9 w-40" /></label>
         )}
@@ -95,7 +95,7 @@ export function PagedList({ path, labels, byDate, start = "ALL", children }) {
       <Loadable query={query}>
         {(data) => (
           <>
-            {data.items.length ? children(data.items) : <p className="py-10 text-center text-muted-foreground">No orders here</p>}
+            {data.items.length ? children(data.items) : <p className="rounded-xl border border-dashed bg-card py-12 text-center text-muted-foreground">No orders here</p>}
             <Pager data={data} page={page} onChange={(p) => setFilter({ ...filter, page: p })} />
           </>
         )}

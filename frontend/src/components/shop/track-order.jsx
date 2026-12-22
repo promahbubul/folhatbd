@@ -127,7 +127,7 @@ export function TrackOrder({ code }) {
       </form>
       {find.isError && <p role="alert" className="text-destructive">{find.error.message}</p>}
       {o && (
-        <section className="space-y-5 rounded-md border bg-card p-5 sm:p-6" aria-live="polite">
+        <section className="space-y-5 rounded-xl border bg-card p-5 shadow-card sm:p-6" aria-live="polite">
           <div>
             <h2 className="text-xl font-bold">{o.code}</h2>
             <p className="text-sm text-muted-foreground">{dateTime(o.createdAt)}</p>

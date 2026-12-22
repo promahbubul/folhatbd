@@ -20,10 +20,10 @@ export function PackPicker({ product, pack: { variant, quantity, setQuantity, so
     <>
       <RadioGroup aria-label="Choose a weight" value={variant.id} onValueChange={choose}>
         {product.variants.map((v) => (
-          <FieldLabel key={v.id} htmlFor={`v-${v.id}`} className={cn("flex w-full cursor-pointer items-center gap-3 rounded border bg-card p-3 text-base", v.id === variant.id && "border-primary bg-secondary")}>
+          <FieldLabel key={v.id} htmlFor={`v-${v.id}`} className={cn("flex w-full cursor-pointer items-center gap-3 rounded-lg border bg-card p-3.5 text-base transition-colors hover:border-primary/40", v.id === variant.id && "border-primary bg-secondary ring-1 ring-primary")}>
             <RadioGroupItem id={`v-${v.id}`} value={v.id} disabled={v.stock < 1} />
             <span>{v.label}</span>
-            <span className="ml-auto font-semibold">{v.stock < 1 ? "Out of stock" : taka(v.price)}</span>
+            <span className="ml-auto font-bold">{v.stock < 1 ? "Out of stock" : taka(v.price)}</span>
           </FieldLabel>
         ))}
       </RadioGroup>

@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 export function FruitImage({ src, alt, className, priority }) {
   return (
-    <div className={cn("@container flex aspect-square items-center justify-center overflow-hidden rounded bg-muted text-muted-foreground", className)}>
+    <div className={cn("@container flex aspect-square items-center justify-center overflow-hidden rounded-lg bg-muted text-muted-foreground", className)}>
       {src ? (
         // backend আগেই ছবি ছোট করে webp বানায়, তাই next/image লাগে না
         // eslint-disable-next-line @next/next/no-img-element

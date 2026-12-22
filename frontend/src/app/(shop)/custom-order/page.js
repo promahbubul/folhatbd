@@ -16,8 +16,8 @@ export default async function CustomOrder({ searchParams }) {
     <div className="space-y-6">
       <PageTitle title="Custom order" note="অনুষ্ঠান, অফিস বা বাসার জন্য যেকোনো ফল যেকোনো পরিমাণে চাইতে পারেন। আমরা দাম জানাব, আপনি রাজি হলে তবেই অর্ডার।" className="max-w-2xl" />
       <div className="grid items-start gap-8 lg:grid-cols-[1fr_22rem] lg:gap-12">
-      <div className="rounded-md border p-5 sm:p-6"><CustomOrderForm fruit={typeof fruit === "string" ? fruit.slice(0, 100) : ""} /></div>
-      <aside className="rounded-md bg-secondary p-6">
+      <div className="rounded-xl border bg-card p-5 shadow-card sm:p-7"><CustomOrderForm fruit={typeof fruit === "string" ? fruit.slice(0, 100) : ""} /></div>
+      <aside className="rounded-xl border border-primary/10 bg-secondary p-6">
         <h2 className="text-lg font-bold">How it works</h2>
         <ol className="mt-4 space-y-5">
           {STEPS.map(([Icon, title, text]) => (

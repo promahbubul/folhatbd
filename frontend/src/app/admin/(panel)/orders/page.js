@@ -32,9 +32,9 @@ function OrderCard({ order: o, riders, selected, onSelect }) {
   const riderOptions = { NONE: "No delivery person", ...(o.rider && { [o.rider.id]: o.rider.name }), ...riders };
   return (
     <Card>
-      <CardContent className="grid gap-4 md:grid-cols-[1fr_1.2fr_15rem]">
+      <CardContent className="grid gap-5 md:grid-cols-[1fr_1.2fr_15rem] md:divide-x [&>*]:md:pr-5 [&>*:last-child]:pr-0">
         <div className="space-y-1">
-          <p className="flex items-center gap-2 font-semibold">
+          <p className="flex items-center gap-2 text-lg font-bold tracking-wide">
             <input type="checkbox" checked={selected} onChange={onSelect} aria-label={`Select ${o.code}`} className="size-4 accent-primary" />
             {o.code} <StatusBadge status={o.status} labels={ORDER_STATUS} />
           </p>
@@ -51,7 +51,7 @@ function OrderCard({ order: o, riders, selected, onSelect }) {
           </div>
         </div>
         <div className="space-y-3">
-          <dl className="space-y-1 text-sm">
+          <dl className="space-y-1 rounded-lg bg-muted/60 p-3 text-sm">
             {o.items.map((i) => <div key={i.id} className="flex justify-between gap-3"><dt>{i.productName}, {i.label} × {num(i.quantity)}</dt><dd>{taka(i.price * i.quantity)}</dd></div>)}
             {o.couponCode && <div className="flex justify-between text-muted-foreground"><dt>Coupon {o.couponCode}</dt><dd>{o.discount ? taka(-o.discount) : "Free delivery"}</dd></div>}
             <div className="flex justify-between text-muted-foreground"><dt>Delivery</dt><dd>{taka(o.deliveryCharge)}</dd></div>

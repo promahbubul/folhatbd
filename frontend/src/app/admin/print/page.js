@@ -5,16 +5,17 @@ import { Printer } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { Loadable, useAdmin } from "@/components/admin/shared";
+import { LogoMark } from "@/components/shop/logo";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { dateTime, day, dueOf, num, PAYMENT, taka, ZONES } from "@/lib/format";
 
 function Sheet({ order: o, packing, shop }) {
   return (
-    <article className="mx-auto max-w-2xl break-after-page space-y-5 border bg-white p-8 text-black last:break-after-auto print:max-w-none print:border-0 print:p-0">
+    <article className="mx-auto max-w-2xl break-after-page space-y-5 border bg-white p-8 text-black last:break-after-auto print:max-w-none print:border-0 print:p-0" style={{ borderTop: "6px solid #c8243d" }}>
       <header className="flex items-start justify-between gap-6 border-b pb-4">
         <div>
-          <p className="text-2xl font-bold text-primary">{shop.shopName}</p>
+          <p className="flex items-center gap-2 text-2xl font-bold text-primary"><LogoMark className="size-8" />{shop.shopName}</p>
           <p className="mt-1 text-sm whitespace-pre-line">{[shop.address, shop.phone].filter(Boolean).join("\n")}</p>
         </div>
         <div className="text-right">
@@ -38,7 +39,7 @@ function Sheet({ order: o, packing, shop }) {
       </div>
       <table className="w-full text-left">
         <thead>
-          <tr className="border-b text-sm">
+          <tr className="border-b-2 border-black text-sm">
             <th className="py-1.5">Fruit</th><th>Pack</th><th className="text-right">Quantity</th>
             {packing ? <th className="text-right">Packed</th> : <><th className="text-right">Price</th><th className="text-right">Total</th></>}
           </tr>

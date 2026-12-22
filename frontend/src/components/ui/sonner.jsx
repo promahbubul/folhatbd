@@ -40,7 +40,7 @@ const Toaster = ({
       }
       toastOptions={{
         classNames: {
-          toast: "cn-toast",
+          toast: "cn-toast !shadow-lift !font-[inherit]",
         },
       }}
       {...props}

@@ -14,7 +14,7 @@ export default async function Faq() {
   return (
     <InfoShell title="FAQ" description={metadata.description} current="/faq">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
-      <FaqList faqs={faqs} />
+      <FaqList faqs={faqs} flat />
     </InfoShell>
   );
 }

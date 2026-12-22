@@ -50,7 +50,7 @@ export default async function ProductPage({ params }) {
   };
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-14">
  {priced && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />}
       <TrackView event="ViewContent" data={{ content_ids: product.variants.map((v) => String(v.id)), content_name: product.name, content_type: "product", ...(priced && { value: product.variants[0].price, currency: "BDT" }) }} />
       <div className="space-y-5">
@@ -59,20 +59,21 @@ export default async function ProductPage({ params }) {
         <Gallery product={product} />
         <div className="space-y-6">
           <div>
-            <h1 className="text-2xl font-bold sm:text-3xl">{product.name}</h1>
+            {category && <p className="mb-1 text-sm font-semibold tracking-wide text-primary uppercase">{category.name}</p>}
+            <h1 className="text-3xl font-bold sm:text-4xl">{product.name}</h1>
             <RatingLine reviews={product.reviews} href="#reviews" />
           </div>
           {priced ? <PurchasePanel product={product} settings={settings} /> : <AskPanel product={product} settings={settings} />}
           <Contents product={product} />
           {facts.length > 0 && (
-            <dl className="divide-y border-y">
-              {facts.map(([label, value]) => <div key={label} className="flex gap-4 py-2.5"><dt className="w-24 shrink-0 text-muted-foreground">{label}</dt><dd>{value}</dd></div>)}
+            <dl className="grid overflow-hidden rounded-xl border bg-card sm:auto-cols-fr sm:grid-flow-col sm:divide-x">
+              {facts.map(([label, value]) => <div key={label} className="flex gap-4 border-b px-4 py-3 last:border-b-0 sm:block sm:border-b-0"><dt className="w-24 shrink-0 text-sm text-muted-foreground sm:w-auto">{label}</dt><dd className="font-medium">{value}</dd></div>)}
             </dl>
           )}
           {product.description && <p className="max-w-prose whitespace-pre-line">{product.description}</p>}
           {product.storageTips && (
-            <div className="max-w-prose space-y-1">
-              <h2 className="font-semibold">Storage</h2>
+            <div className="max-w-prose space-y-1 rounded-xl bg-muted/70 p-4">
+              <h2 className="font-semibold">Storage tips</h2>
               <p className="whitespace-pre-line text-muted-foreground">{product.storageTips}</p>
             </div>
           )}
@@ -82,7 +83,7 @@ export default async function ProductPage({ params }) {
       <ReviewList reviews={product.reviews} />
       {related.length > 0 && (
         <section className="space-y-4">
-          <h2 className="text-xl font-bold">You may also like</h2>
+          <h2 className="text-2xl font-bold">You may also like</h2>
           <ProductGrid products={related} />
         </section>
       )}

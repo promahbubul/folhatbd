@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 // ০ মানে অ্যাডমিন এখনো দাম বসায়নি
 export function Price({ variant, className, save }) {
-  if (!variant.price) return <p className={cn(className, "text-base text-muted-foreground")}>Price on request</p>;
+  if (!variant.price) return <p className={cn(className, "text-base font-medium text-muted-foreground italic")}>Price on request</p>;
   return (
     <span className={cn("flex flex-wrap items-baseline gap-x-2", className)}>
       <span className="font-bold">{taka(variant.price)}</span>
