@@ -1,6 +1,6 @@
 "use client";
 
-import { Banknote, MessageCircle, Truck } from "lucide-react";
+import { HandCoins, MessageCircle, RefreshCcw, Truck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -70,15 +70,16 @@ export function PurchasePanel({ product, settings }) {
 
   return (
     <div className="space-y-5">
-      <Price variant={variant} className="text-3xl" />
+      <Price variant={variant} className="text-3xl" save />
       <PackPicker product={product} pack={pack} />
       <div className="grid grid-cols-2 gap-3">
         <Button size="lg" variant="outline" className="h-12 text-base" disabled={soldOut} onClick={() => add(product, variant, quantity)}>Add to cart</Button>
         <Button size="lg" className="h-12 text-base" disabled={soldOut} onClick={buyNow}>Buy now</Button>
       </div>
-      <ul className="space-y-1.5 text-sm text-muted-foreground">
-        <li className="flex gap-2"><Truck className="mt-0.5 size-4 shrink-0" /> Dhaka {taka(settings.deliveryInsideDhaka)}{over(settings.freeInsideDhaka)}{settings.timeInsideDhaka && `, ${settings.timeInsideDhaka}`}. Outside Dhaka {taka(settings.deliveryOutsideDhaka)}{over(settings.freeOutsideDhaka)}{settings.timeOutsideDhaka && `, ${settings.timeOutsideDhaka}`}.</li>
-        <li className="flex gap-2"><Banknote className="mt-0.5 size-4 shrink-0" /> Cash on delivery</li>
+      <ul className="divide-y rounded-md border text-sm">
+        <li className="flex gap-3 p-3"><Truck className="mt-0.5 size-5 shrink-0 text-primary" /><span><span className="block font-semibold">Delivery</span><span className="text-muted-foreground">Dhaka {taka(settings.deliveryInsideDhaka)}{over(settings.freeInsideDhaka)}{settings.timeInsideDhaka && `, ${settings.timeInsideDhaka}`}. Outside Dhaka {taka(settings.deliveryOutsideDhaka)}{over(settings.freeOutsideDhaka)}{settings.timeOutsideDhaka && `, ${settings.timeOutsideDhaka}`}.</span></span></li>
+        <li className="flex gap-3 p-3"><HandCoins className="mt-0.5 size-5 shrink-0 text-primary" /><span><span className="block font-semibold">Cash on delivery</span><span className="text-muted-foreground">Check the fruit, then pay.</span></span></li>
+        <li className="flex gap-3 p-3"><RefreshCcw className="mt-0.5 size-5 shrink-0 text-primary" /><span><span className="block font-semibold">Something wrong?</span><span className="text-muted-foreground">Tell us within 24 hours with a photo. <Link href="/returns" className="font-medium text-foreground underline underline-offset-2">Return policy</Link></span></span></li>
       </ul>
       <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-4 border-t bg-background px-4 py-2.5 md:hidden">
         <div className="min-w-0 flex-1 leading-tight"><p className="truncate text-sm text-muted-foreground">{variant.label} × {quantity}</p><p className="text-lg font-bold">{taka(variant.price * quantity)}</p></div>

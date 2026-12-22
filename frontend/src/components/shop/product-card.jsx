@@ -11,15 +11,15 @@ export function ProductCard({ product, offer }) {
   const off = variant.comparePrice > variant.price ? variant.comparePrice - variant.price : 0;
   return (
     <article className="group relative flex flex-col">
-      <div className="relative">
-        <FruitImage src={product.images[0]?.url} alt={product.name} />
+      <div className="relative overflow-hidden rounded-md">
+        <FruitImage src={product.images[0]?.url} alt={product.name} className="rounded-md transition-transform duration-500 group-hover:scale-[1.04]" />
         {off > 0 && <span className="absolute top-2 left-2 rounded-sm bg-brand px-1.5 py-0.5 text-xs font-semibold text-brand-foreground">Save ৳{off}</span>}
       </div>
-      <h3 className="mt-3 leading-snug font-medium">
-        <Link href={`/products/${product.slug}`} className="after:absolute after:inset-0 group-hover:underline">{product.name}</Link>
+      <h3 className="mt-3 text-[1.05rem] leading-snug font-semibold">
+        <Link href={`/products/${product.slug}`} className="after:absolute after:inset-0 group-hover:text-primary">{product.name}</Link>
       </h3>
       <p className="text-sm text-muted-foreground">{variant.label}</p>
-      <Price variant={variant} className="mt-1 mb-3 text-lg" />
+      <Price variant={variant} className="mt-1.5 mb-3 text-lg" />
       <div className="mt-auto"><AddButton product={product} variant={variant} /></div>
     </article>
   );

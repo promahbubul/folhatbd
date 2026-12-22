@@ -45,7 +45,12 @@ export function Footer({ settings, categories, pages }) {
           {settings.address && <p className="whitespace-pre-line">{settings.address}</p>}
         </Column>
       </div>
-      <p className="border-t border-white/15 px-4 py-4 text-center text-sm text-white/70">© {new Date().getFullYear()} {settings.shopName}</p>
+      <div className="border-t border-white/15">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-4 text-sm text-white/70">
+          <p>© {new Date().getFullYear()} {settings.shopName}. Fresh fruit from Badamtoli, Dhaka.</p>
+          <p className="flex gap-4">{pages.filter((p) => ["terms", "privacy"].includes(p.slug)).map((p) => <Link key={p.slug} href={`/${p.slug}`} className={link}>{p.title}</Link>)}</p>
+        </div>
+      </div>
     </footer>
   );
 }

@@ -28,7 +28,7 @@ export function AddButton({ product, variant }) {
   if (!variant.price) return <Link href={askLink(product)} className={buttonVariants({ variant: "outline", size: "lg", className: "relative z-10 h-10 w-full" })}>Ask for price</Link>;
   const soldOut = variant.stock < 1;
   return (
-    <Button variant="secondary" size="lg" className="relative z-10 h-10 w-full" disabled={soldOut} onClick={() => add(product, variant)}>
+    <Button variant="outline" size="lg" className="relative z-10 h-10 w-full border-primary/40 font-semibold text-primary hover:border-primary hover:bg-primary hover:text-primary-foreground" disabled={soldOut} onClick={() => add(product, variant)}>
       {soldOut ? "Out of stock" : <><ShoppingBasket /> Add to cart</>}
     </Button>
   );
