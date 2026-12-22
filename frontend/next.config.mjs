@@ -8,6 +8,10 @@ const nextConfig = {
     },
   },
   // ব্রাউজার শুধু এই সাইটের সাথে কথা বলে, তাই CORS বা কুকির ঝামেলা নেই
+  // পুরোনো ঠিকানায় এলেও লগইন পেজে পৌঁছায়
+  async redirects() {
+    return [{ source: "/admin/login", destination: "/login", permanent: true }];
+  },
   async rewrites() {
     return [
       { source: "/api/:path*", destination: `${backend}/api/:path*` },

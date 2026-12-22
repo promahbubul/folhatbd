@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { TextField } from "@/components/form-fields";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,11 @@ import { LogoMark } from "@/components/shop/logo";
 import { authClient } from "@/lib/api";
 
 export default function Login() {
+  const { data: session } = authClient.useSession();
+  // আগে থেকেই লগইন থাকলে সরাসরি অ্যাডমিনে
+  useEffect(() => {
+    if (session) window.location.replace("/admin");
+  }, [session]);
   const { control, handleSubmit } = useForm({ defaultValues: { email: "", password: "" } });
   const login = useMutation({
     mutationFn: async (values) => {

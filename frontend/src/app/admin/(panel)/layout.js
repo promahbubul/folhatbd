@@ -85,7 +85,7 @@ export default function PanelLayout({ children }) {
   const { data: session, isPending, error } = authClient.useSession();
 
   useEffect(() => {
-    if (!isPending && !session && !error) router.replace("/admin/login");
+    if (!isPending && !session && !error) router.replace("/login");
   }, [isPending, session, error, router]);
 
   const role = session?.user.role;
