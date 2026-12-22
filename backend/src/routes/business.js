@@ -15,8 +15,8 @@ const byDate = [{ date: "desc" }, { id: "desc" }];
 
 // ---------- ক্রয় ----------
 businessRoutes.get("/purchases", async (req, res) => {
-  const { page } = s.pageQuery.parse(req.query);
-  res.json(await paginate(prisma.purchase, page, { orderBy: byDate, include: { items: true } }));
+  const { cursor, limit } = s.pageQuery.parse(req.query);
+  res.json(await paginate(prisma.purchase, { cursor, limit }, { orderBy: byDate, include: { items: true } }));
 });
 businessRoutes.get("/suppliers", async (_req, res) => {
   const rows = await prisma.purchase.findMany({ distinct: ["supplier"], select: { supplier: true }, orderBy: { supplier: "asc" } });
@@ -65,8 +65,8 @@ businessRoutes.delete("/wastes/:id", async (req, res) => {
 
 // ---------- খরচ ----------
 businessRoutes.get("/expenses", async (req, res) => {
-  const { page } = s.pageQuery.parse(req.query);
-  res.json(await paginate(prisma.expense, page, { orderBy: byDate }));
+  const { cursor, limit } = s.pageQuery.parse(req.query);
+  res.json(await paginate(prisma.expense, { cursor, limit }, { orderBy: byDate }));
 });
 businessRoutes.post("/expenses", async (req, res) => {
   const data = s.expenseInput.parse(req.body);
@@ -220,6 +220,6 @@ businessRoutes.patch("/staff/:id", async (req, res) => {
 });
 
 businessRoutes.get("/activity", async (req, res) => {
-  const { page } = s.pageQuery.parse(req.query);
-  res.json(await paginate(prisma.activity, page));
+  const { cursor, limit } = s.pageQuery.parse(req.query);
+  res.json(await paginate(prisma.activity, { cursor, limit }));
 });

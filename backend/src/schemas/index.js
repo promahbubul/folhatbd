@@ -177,14 +177,17 @@ export const productInput = z.object({
 // স্টক ও কেনা দাম শুধু নতুন ফলে একবারে দেওয়া যায়
 export const newProductInput = productInput.extend({ stock: stockFields.stock.min(0).default(0), unitCost: stockFields.unitCost.default(0) });
 
-const page = z.coerce.number().int().min(1).catch(1);
-export const pageQuery = z.object({ page });
+const page = {
+  cursor: z.coerce.number().int().positive().optional().catch(undefined),
+  limit: z.coerce.number().int().refine((n) => [10, 20, 50, 100].includes(n)).catch(20),
+};
+export const pageQuery = z.object(page);
 const orderStatus = z.enum(["NEW", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"]);
 const customStatus = z.enum(["NEW", "QUOTED", "ACCEPTED", "DELIVERED", "CANCELLED"]);
 
 // PAYMENT: টাকা মেলানো বাকি এমন অর্ডার
-export const orderQuery = z.object({ page, q: text(100).optional(), status: orderStatus.or(z.literal("PAYMENT")).optional(), date: date.optional() });
-export const customOrderQuery = z.object({ page, q: text(100).optional(), status: customStatus.optional() });
+export const orderQuery = z.object({ ...page, q: text(100).optional(), status: orderStatus.or(z.literal("PAYMENT")).optional(), date: date.optional() });
+export const customOrderQuery = z.object({ ...page, q: text(100).optional(), status: customStatus.optional() });
 export const orderPatch = z.object({
   status: orderStatus.optional(),
   adminNote: text(1000).optional(),
@@ -334,7 +337,7 @@ export const landingInput = z.object({
   isActive: z.boolean().default(true),
 });
 const reviewStatus = z.enum(["PENDING", "APPROVED", "HIDDEN"]);
-export const reviewQuery = z.object({ page, status: reviewStatus.optional() });
+export const reviewQuery = z.object({ ...page, status: reviewStatus.optional() });
 export const reviewPatch = z.object({ status: reviewStatus });
 export const leadPatch = z.object({ isCalled: z.boolean() });
 

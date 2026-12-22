@@ -3,7 +3,7 @@
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { ConfirmDelete, Loadable, Pager, useAdmin, useSave } from "@/components/admin/shared";
+import { ConfirmDelete, ListFooter, Loadable, useAdmin, useAdminList, useSave } from "@/components/admin/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -28,8 +28,10 @@ function RecordForm({ path, record, empty, fields, toBody, onDone }) {
 // columns: [["শিরোনাম", (record) => node]], fields: (control) => node
 // paged: সার্ভার পেজ করে পাঠায়। toForm: রেকর্ড থেকে ফর্মের মান। toBody: ফর্ম থেকে যা পাঠানো হয়।
 export function Crud({ path, noun, empty, columns, fields, nameOf, paged, canEdit = true, canDelete = !!empty, toForm = (r) => r, toBody = (v) => v }) {
-  const [page, setPage] = useState(1);
-  const query = useAdmin(path, paged && { page });
+  // hook শর্তে ডাকা যায় না, তাই দুটোই থাকে, যেটা লাগে সেটাই চলে
+  const list = useAdminList(path, undefined, paged);
+  const all = useAdmin(path, undefined, !paged);
+  const query = paged ? list : all;
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const remove = useSave((id) => api.delete(`/admin/${path}/${id}`), { message: "Deleted" });
@@ -58,7 +60,7 @@ export function Crud({ path, noun, empty, columns, fields, nameOf, paged, canEdi
                   ))}
                 </TableBody>
               </Table>
-              {paged && <Pager data={data} page={page} onChange={setPage} />}
+              {paged && <ListFooter query={query} />}
             </>
           );
         }}

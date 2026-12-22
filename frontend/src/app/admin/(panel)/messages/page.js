@@ -2,7 +2,7 @@
 
 import { Check, MessageCircle, Phone, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { ConfirmDelete, Loadable, useAdmin, useSave } from "@/components/admin/shared";
+import { ConfirmDelete, ListFooter, Loadable, useAdminList, useSave } from "@/components/admin/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -10,9 +10,8 @@ import { api } from "@/lib/api";
 import { dateTime, whatsappLink } from "@/lib/format";
 
 export default function Messages() {
-  const [page, setPage] = useState(1);
   const [deleting, setDeleting] = useState(null);
-  const query = useAdmin("messages", { page });
+  const query = useAdminList("messages");
   const read = useSave((id) => api.patch(`/admin/messages/${id}`), { message: "Marked as read" });
   const remove = useSave((id) => api.delete(`/admin/messages/${id}`), { message: "Deleted" });
   return (
@@ -36,13 +35,7 @@ export default function Messages() {
                 </CardContent>
               </Card>
             ))}
-            {data.pages > 1 && (
-              <div className="flex items-center justify-end gap-3 text-sm">
-                <Button variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
-                {page} / {data.pages}
-                <Button variant="outline" disabled={page >= data.pages} onClick={() => setPage(page + 1)}>Next</Button>
-              </div>
-            )}
+            <ListFooter query={query} />
           </div>
         )}
       </Loadable>

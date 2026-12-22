@@ -1,7 +1,9 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
 import { toast } from "sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -9,26 +11,63 @@ import { Button } from "@/components/ui/button";
 import { OptionSelect } from "@/components/form-fields";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api, authClient } from "@/lib/api";
 import { num } from "@/lib/format";
 
-export const useAdmin = (path, params) =>
-  useQuery({ queryKey: ["admin", path, params], queryFn: () => api.get(`/admin/${path}`, { params }), placeholderData: (old) => old });
+export const useAdmin = (path, params, enabled = true) =>
+  useQuery({ queryKey: ["admin", path, params], queryFn: () => api.get(`/admin/${path}`, { params }), placeholderData: (old) => old, enabled });
 
 export const useMe = () => authClient.useSession().data?.user;
 export const useIsOwner = () => useMe()?.role === "owner";
 
-export function Pager({ data, page, onChange }) {
+// একবারে কয়টি সারি আসবে, এই ব্রাউজারে মনে থাকে
+const PER_PAGE = { 10: "10", 20: "20", 50: "50", 100: "100" };
+const usePerPage = create(persist((set) => ({ limit: 20, setLimit: (limit) => set({ limit }) }), { name: "admin-per-page" }));
+
+// cursor pagination: প্রতিটি অংশের শেষ id দিয়ে পরের অংশ আসে, নিচে নামলে নিজে থেকেই
+export function useAdminList(path, params, enabled = true) {
+  const limit = usePerPage((s) => s.limit);
+  return useInfiniteQuery({
+    queryKey: ["admin", path, params, limit],
+    queryFn: ({ pageParam }) => api.get(`/admin/${path}`, { params: { ...params, limit, cursor: pageParam } }),
+    initialPageParam: undefined,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    enabled,
+    placeholderData: (old) => old,
+    select: (data) => ({ items: data.pages.flatMap((p) => p.items), total: data.pages[0].total }),
+  });
+}
+
+// তালিকার নিচে: কয়টি দেখা যাচ্ছে, একবারে কয়টি, আর শেষে পৌঁছালে বাকিগুলো আনে
+export function ListFooter({ query }) {
+  const { limit, setLimit } = usePerPage();
+  const end = useRef(null);
+  const { data, hasNextPage, isFetchingNextPage, fetchNextPage } = query;
+  useEffect(() => {
+    const el = end.current;
+    if (!el || !hasNextPage) return;
+    const watcher = new IntersectionObserver(([e]) => e.isIntersecting && !isFetchingNextPage && fetchNextPage(), { rootMargin: "400px" });
+    watcher.observe(el);
+    return () => watcher.disconnect();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  if (!data?.total) return null;
   return (
-    <div className="flex items-center justify-between text-sm">
-      <span>{num(data.total)} total</span>
-      <div className="flex items-center gap-3">
-        <Button variant="outline" disabled={page <= 1} onClick={() => onChange(page - 1)}>Previous</Button>
-        <span>{num(page)} / {num(data.pages)}</span>
-        <Button variant="outline" disabled={page >= data.pages} onClick={() => onChange(page + 1)}>Next</Button>
+    <>
+      <div ref={end} className="flex justify-center py-2">
+        {hasNextPage ? (
+          <Button variant="outline" disabled={isFetchingNextPage} onClick={() => fetchNextPage()}>{isFetchingNextPage ? <><Spinner /> Loading</> : "Load more"}</Button>
+        ) : data.total > limit && <p className="text-sm text-muted-foreground">That&apos;s all {num(data.total)}</p>}
       </div>
-    </div>
+      <div className="sticky bottom-0 z-10 -mx-4 flex items-center justify-between gap-3 border-t bg-card/95 px-4 py-2 text-sm backdrop-blur md:-mx-6 md:px-6 lg:-mx-8 lg:px-8">
+        <span>Showing <b>{num(data.items.length)}</b> of <b>{num(data.total)}</b></span>
+        <label className="flex items-center gap-2 text-muted-foreground">
+          Per page
+          <OptionSelect options={PER_PAGE} value={String(limit)} onChange={(v) => setLimit(Number(v))} aria-label="Rows per page" className="h-8 w-20" />
+        </label>
+      </div>
+    </>
   );
 }
 
@@ -74,29 +113,29 @@ export const StatusBadge = ({ status, labels }) => <Badge variant={VARIANTS[stat
 
 // অর্ডার ও কাস্টম অর্ডার দুই তালিকার ফিল্টার, সার্চ ও পেজ বদল
 export function PagedList({ path, labels, byDate, start = "ALL", children }) {
-  const [filter, setFilter] = useState({ page: 1, status: start, q: "", date: "" });
-  const { page, status, q, date } = filter;
-  const query = useAdmin(path, { page, q: q || undefined, date: date || undefined, status: status === "ALL" ? undefined : status });
+  const [filter, setFilter] = useState({ status: start, q: "", date: "" });
+  const { status, q, date } = filter;
+  const query = useAdminList(path, { q: q || undefined, date: date || undefined, status: status === "ALL" ? undefined : status });
   return (
     <>
       <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3 shadow-card">
         <div className="max-w-full overflow-x-auto">
-          <Tabs value={status} onValueChange={(s) => setFilter({ ...filter, page: 1, status: s })}>
+          <Tabs value={status} onValueChange={(s) => setFilter({ ...filter, status: s })}>
             <TabsList>
               {Object.entries({ ALL: "All", ...labels }).map(([value, label]) => <TabsTrigger key={value} value={value}>{label}</TabsTrigger>)}
             </TabsList>
           </Tabs>
         </div>
-        <Input type="search" value={q} onChange={(e) => setFilter({ ...filter, page: 1, q: e.target.value })} placeholder="Code, mobile or name" aria-label="Search orders" className="h-9 max-w-xs lg:ml-auto" />
+        <Input type="search" value={q} onChange={(e) => setFilter({ ...filter, q: e.target.value })} placeholder="Code, mobile or name" aria-label="Search orders" className="h-9 max-w-xs lg:ml-auto" />
         {byDate && (
-          <label className="flex items-center gap-2 text-sm">Deliver on <Input type="date" value={date} onChange={(e) => setFilter({ ...filter, page: 1, date: e.target.value })} className="h-9 w-40" /></label>
+          <label className="flex items-center gap-2 text-sm">Deliver on <Input type="date" value={date} onChange={(e) => setFilter({ ...filter, date: e.target.value })} className="h-9 w-40" /></label>
         )}
       </div>
       <Loadable query={query}>
         {(data) => (
           <>
             {data.items.length ? children(data.items) : <p className="rounded-xl border border-dashed bg-card py-12 text-center text-muted-foreground">No orders here</p>}
-            <Pager data={data} page={page} onChange={(p) => setFilter({ ...filter, page: p })} />
+            <ListFooter query={query} />
           </>
         )}
       </Loadable>

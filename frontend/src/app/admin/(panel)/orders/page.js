@@ -91,7 +91,7 @@ function Orders() {
                 <Button variant="ghost" size="sm" onClick={() => setSelected([])}>Clear</Button>
               </>
             ) : (
-              <Button variant="ghost" size="sm" onClick={() => setSelected(orders.map((o) => o.id))}>Select all on this page to print</Button>
+              <Button variant="ghost" size="sm" onClick={() => setSelected(orders.map((o) => o.id))}>Select all shown to print</Button>
             )}
           </div>
           {orders.map((o) => <OrderCard key={o.id} order={o} riders={riders} selected={selected.includes(o.id)} onSelect={() => toggle(o.id)} />)}

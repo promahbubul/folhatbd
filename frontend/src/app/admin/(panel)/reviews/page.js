@@ -2,7 +2,7 @@
 
 import { Check, EyeOff, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { ConfirmDelete, Loadable, Pager, useAdmin, useSave } from "@/components/admin/shared";
+import { ConfirmDelete, ListFooter, Loadable, useAdminList, useSave } from "@/components/admin/shared";
 import { Stars } from "@/components/shop/reviews";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,15 +14,15 @@ import { dateTime } from "@/lib/format";
 const STATUS = { PENDING: "Waiting", APPROVED: "On the site", HIDDEN: "Hidden" };
 
 export default function Reviews() {
-  const [{ status, page }, setFilter] = useState({ status: "PENDING", page: 1 });
+  const [status, setStatus] = useState("PENDING");
   const [deleting, setDeleting] = useState(null);
-  const query = useAdmin("reviews", { page, status });
+  const query = useAdminList("reviews", { status });
   const save = useSave(({ id, ...data }) => api.patch(`/admin/reviews/${id}`, data));
   const remove = useSave((id) => api.delete(`/admin/reviews/${id}`), { message: "Deleted" });
   return (
     <>
       <p className="max-w-prose text-muted-foreground">Only customers whose order was delivered can write one. Show honest bad reviews too: buyers trust a mix more than perfect scores.</p>
-      <Tabs value={status} onValueChange={(s) => setFilter({ status: s, page: 1 })}>
+      <Tabs value={status} onValueChange={setStatus}>
         <TabsList>{Object.entries(STATUS).map(([value, label]) => <TabsTrigger key={value} value={value}>{label}</TabsTrigger>)}</TabsList>
       </Tabs>
       <Loadable query={query}>
@@ -43,7 +43,7 @@ export default function Reviews() {
                 </CardContent>
               </Card>
             ))}
-            <Pager data={data} page={page} onChange={(p) => setFilter({ status, page: p })} />
+            <ListFooter query={query} />
           </div>
         )}
       </Loadable>

@@ -10,7 +10,7 @@ const api = async (method, path, body, auth = false) => {
   const form = body instanceof FormData;
   const r = await fetch(B + path, {
     method,
-    headers: { ...(body && !form && { "content-type": "application/json" }), origin: "http://localhost:3000", "x-forwarded-for": `10.0.${(calls += 1) >> 8}.${calls & 255}`, ...(auth && { cookie }) },
+    headers: { ...(body && !form && { "content-type": "application/json" }), origin: "http://localhost:3100", "x-forwarded-for": `10.0.${(calls += 1) >> 8}.${calls & 255}`, ...(auth && { cookie }) },
     body: form ? body : body && JSON.stringify(body),
   });
   const t = await r.text();
@@ -618,4 +618,21 @@ test("manual payments", async () => {
   assert.equal(own.s, 200); assert.equal(own.b.paymentMethod, "NAGAD"); assert.equal(own.b.trxId, null);
   assert.ok(cashId);
   assert.equal((await api("PATCH", `/api/admin/orders/${id}/payment`, { action: "CONFIRM", amount: 10 })).s, 401);
+});
+
+test("admin lists use cursor pagination", async () => {
+  const first = (await api("GET", "/api/admin/orders?limit=10", null, true)).b;
+  assert(first.total > 10, "need more than one chunk of orders");
+  assert.equal(first.items.length, 10);
+  const seen = first.items.map((o) => o.id);
+  let cursor = first.nextCursor;
+  while (cursor) {
+    const next = (await api("GET", `/api/admin/orders?limit=10&cursor=${cursor}`, null, true)).b;
+    assert.equal(next.total, null); // মোট শুধু প্রথম অংশে
+    seen.push(...next.items.map((o) => o.id));
+    cursor = next.nextCursor;
+  }
+  assert.equal(seen.length, first.total);
+  assert.equal(new Set(seen).size, seen.length);
+  assert.equal((await api("GET", "/api/admin/orders?limit=7", null, true)).b.items.length, Math.min(20, first.total)); // অচেনা সংখ্যায় ২০
 });

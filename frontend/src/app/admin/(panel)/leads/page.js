@@ -2,7 +2,7 @@
 
 import { Check, MessageCircle, Phone, Trash2, Undo2 } from "lucide-react";
 import { useState } from "react";
-import { ConfirmDelete, Loadable, Pager, useAdmin, useSave } from "@/components/admin/shared";
+import { ConfirmDelete, ListFooter, Loadable, useAdminList, useSave } from "@/components/admin/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -12,9 +12,8 @@ import { dateTime, num, taka, whatsappLink } from "@/lib/format";
 const STILL_ORDERING = 10 * 60_000;
 
 export default function Leads() {
-  const [page, setPage] = useState(1);
   const [deleting, setDeleting] = useState(null);
-  const query = useAdmin("leads", { page });
+  const query = useAdminList("leads");
   const mark = useSave(({ id, isCalled }) => api.patch(`/admin/leads/${id}`, { isCalled }));
   const remove = useSave((id) => api.delete(`/admin/leads/${id}`), { message: "Deleted" });
   return (
@@ -48,7 +47,7 @@ export default function Leads() {
                 </CardContent>
               </Card>
             ))}
-            <Pager data={data} page={page} onChange={setPage} />
+            <ListFooter query={query} />
           </div>
         )}
       </Loadable>

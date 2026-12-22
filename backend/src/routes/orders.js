@@ -119,8 +119,8 @@ orderRoutes.delete("/blocked/:phone", async (req, res) => {
 const orderInclude = { items: true, rider: { select: { id: true, name: true } } };
 
 orderRoutes.get("/orders", async (req, res) => {
-  const { page, date, ...query } = s.orderQuery.parse(req.query);
-  const result = await paginate(prisma.order, page, { where: { ...search(query, ["trxId"]), ...(date && { deliveryDate: date }) }, include: orderInclude });
+  const { cursor, limit, date, ...query } = s.orderQuery.parse(req.query);
+  const result = await paginate(prisma.order, { cursor, limit }, { where: { ...search(query, ["trxId"]), ...(date && { deliveryDate: date }) }, include: orderInclude });
   res.json({ ...result, items: (await withHistory(result.items)).map((o) => hideCost(req, o)) });
 });
 // প্রিন্টের জন্য: ?ids=1,2,3
@@ -142,8 +142,8 @@ orderRoutes.patch("/orders/:id/payment", async (req, res) => {
 });
 
 orderRoutes.get("/custom-orders", async (req, res) => {
-  const { page, ...query } = s.customOrderQuery.parse(req.query);
-  const result = await paginate(prisma.customOrder, page, { where: search(query) });
+  const { cursor, limit, ...query } = s.customOrderQuery.parse(req.query);
+  const result = await paginate(prisma.customOrder, { cursor, limit }, { where: search(query) });
   res.json({ ...result, items: (await withHistory(result.items)).map((o) => hideCost(req, o)) });
 });
 orderRoutes.patch("/custom-orders/:id", async (req, res) => {
@@ -170,8 +170,8 @@ orderRoutes.get("/riders", async (_req, res) => {
 });
 
 orderRoutes.get("/messages", async (req, res) => {
-  const { page } = s.pageQuery.parse(req.query);
-  res.json(await paginate(prisma.message, page));
+  const { cursor, limit } = s.pageQuery.parse(req.query);
+  res.json(await paginate(prisma.message, { cursor, limit }));
 });
 orderRoutes.patch("/messages/:id", async (req, res) => {
   const message = await prisma.message.update({ where: { id: paramId(req) }, data: { isRead: true } });
@@ -186,9 +186,9 @@ orderRoutes.delete("/messages/:id", async (req, res) => {
 
 // ---------- শেষ না করা অর্ডার ----------
 orderRoutes.get("/leads", async (req, res) => {
-  const { page } = s.pageQuery.parse(req.query);
+  const { cursor, limit } = s.pageQuery.parse(req.query);
   await prisma.lead.deleteMany({ where: { updatedAt: { lt: leadSince() } } });
-  res.json(await paginate(prisma.lead, page, { orderBy: [{ isCalled: "asc" }, { updatedAt: "desc" }] }));
+  res.json(await paginate(prisma.lead, { cursor, limit }, { orderBy: [{ isCalled: "asc" }, { updatedAt: "desc" }, { id: "desc" }] }));
 });
 orderRoutes.patch("/leads/:id", async (req, res) => {
   const id = paramId(req);
@@ -205,9 +205,9 @@ orderRoutes.delete("/leads/:id", async (req, res) => {
 
 // ---------- রিভিউ ----------
 orderRoutes.get("/reviews", async (req, res) => {
-  const { page, status } = s.reviewQuery.parse(req.query);
+  const { cursor, limit, status } = s.reviewQuery.parse(req.query);
   res.json(
-    await paginate(prisma.review, page, {
+    await paginate(prisma.review, { cursor, limit }, {
       where: { status },
       include: { product: { select: { name: true, slug: true } }, order: { select: { code: true, phone: true } } },
     }),
@@ -284,8 +284,8 @@ orderRoutes.get("/stock", async (_req, res) => {
   res.json(await prisma.product.findMany({ where: { components: { none: {} } }, select: { id: true, name: true, unit: true, stock: true, isActive: true }, orderBy: [{ isActive: "desc" }, { name: "asc" }] }));
 });
 orderRoutes.get("/wastes", async (req, res) => {
-  const { page } = s.pageQuery.parse(req.query);
-  const result = await paginate(prisma.waste, page, { orderBy: [{ date: "desc" }, { id: "desc" }] });
+  const { cursor, limit } = s.pageQuery.parse(req.query);
+  const result = await paginate(prisma.waste, { cursor, limit }, { orderBy: [{ date: "desc" }, { id: "desc" }] });
   res.json({ ...result, items: result.items.map((w) => hideCost(req, w)) });
 });
 orderRoutes.post("/wastes", async (req, res) => {
