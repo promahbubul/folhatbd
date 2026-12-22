@@ -21,7 +21,7 @@
 3. দুটি আলাদা টার্মিনালে চালান:
    ```
    cd backend  && pnpm dev     # http://localhost:5000
-   cd frontend && pnpm dev     # http://localhost:3000
+   cd frontend && pnpm dev     # http://localhost:3100
    ```
 
 ## অন্যান্য

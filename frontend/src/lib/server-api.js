@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 
 const BACKEND = process.env.BACKEND_URL ?? "http://localhost:5000";
-export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3100";
 
 // দাম ও স্টক সবসময় টাটকা চাই, তাই cache নেই। একই রিকোয়েস্টে দুবার ডাকলে একবারই যায়।
 export const get = cache(async (path) => {

@@ -10,8 +10,9 @@ export const auth = betterAuth({
   database: prismaAdapter(prisma, { provider: "mysql" }),
   secret: env.BETTER_AUTH_SECRET,
   baseURL: env.FRONTEND_URL, // ব্রাউজার Next.js-এর proxy দিয়ে আসে
-  trustedOrigins: [env.FRONTEND_URL],
-  emailAndPassword: { enabled: true, disableSignUp: true },
+  // localhost আর 127.0.0.1 একই কম্পিউটার, দুটো দিয়েই লগইন চলে
+  trustedOrigins: [env.FRONTEND_URL, env.FRONTEND_URL.replace("//localhost", "//127.0.0.1")],
+  emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: 6 },
   plugins: [
     admin({
       roles: { owner: adminAc, manager: userAc, rider: userAc },

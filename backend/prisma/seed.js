@@ -15,7 +15,7 @@ async function seedAdmin() {
     console.warn("⚠️  ADMIN_EMAIL বা ADMIN_PASSWORD খালি, তাই অ্যাডমিন তৈরি হয়নি।");
     return;
   }
-  if (ADMIN_PASSWORD.length < 8) throw new Error("ADMIN_PASSWORD কমপক্ষে ৮ অক্ষরের হতে হবে");
+  if (ADMIN_PASSWORD.length < 6) throw new Error("ADMIN_PASSWORD কমপক্ষে ৬ অক্ষরের হতে হবে");
 
   const email = ADMIN_EMAIL.toLowerCase();
   const ctx = await auth.$context;

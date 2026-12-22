@@ -5,7 +5,7 @@ const parsed = z
   .object({
     NODE_ENV: z.string().default("development"),
     PORT: z.coerce.number().default(5000),
-    FRONTEND_URL: z.url().default("http://localhost:3000"),
+    FRONTEND_URL: z.url().default("http://localhost:3100"),
     DATABASE_URL: z.string().min(1, "DATABASE_URL is empty. Add your MySQL credentials to .env."),
     BETTER_AUTH_SECRET: z.string().min(32, "BETTER_AUTH_SECRET must be at least 32 characters."),
     TELEGRAM_BOT_TOKEN: z.string().default(""),
