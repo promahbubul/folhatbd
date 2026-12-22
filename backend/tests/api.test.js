@@ -636,3 +636,20 @@ test("admin lists use cursor pagination", async () => {
   assert.equal(new Set(seen).size, seen.length);
   assert.equal((await api("GET", "/api/admin/orders?limit=7", null, true)).b.items.length, Math.min(20, first.total)); // অচেনা সংখ্যায় ২০
 });
+
+test("search suggestions and phone search", async () => {
+  const empty = (await api("GET", "/api/search")).b;
+  assert(empty.products.length > 0 && empty.products.length <= 6); assert.deepEqual(empty.categories, []);
+  const apple = (await api("GET", "/api/search?q=apple")).b; // ইংরেজি slug দিয়েও
+  assert(apple.products.length > 0 && apple.products.every((p) => /apple/.test(p.slug)));
+  assert(!/unitCost|costPrice|stock"/.test(JSON.stringify(apple)));
+  const cat = (await api("GET", `/api/search?q=${encodeURIComponent("দেশি")}`)).b;
+  assert(cat.categories.some((c) => c.slug === "deshi"));
+  assert.equal((await api("GET", "/api/search?q=zzzz-nothing")).b.products.length, 0);
+  const order = (await api("GET", "/api/admin/orders?limit=10", null, true)).b.items[0];
+  const bangla = order.phone.replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[d]);
+  for (const q of [order.phone, `+88${order.phone}`, `${order.phone.slice(0, 5)} ${order.phone.slice(5)}`, `${order.phone.slice(0, 5)}-${order.phone.slice(5)}`, bangla, order.phone.slice(-6)]) {
+    const found = (await api("GET", `/api/admin/orders?q=${encodeURIComponent(q)}`, null, true)).b.items;
+    assert(found.length && found.every((o) => o.phone === order.phone || o.phone.includes(order.phone.slice(-6))), q);
+  }
+});

@@ -9,7 +9,7 @@ import { liveCategory, packsLeft } from "../lib/stock.js";
 import { notifyCustomOrder, notifyMessage, notifyOrder, notifyPayment } from "../lib/telegram.js";
 import { customOrderCode, getSettings, HttpError } from "../lib/utils.js";
 import { limit } from "../middleware/index.js";
-import { couponCheck, customOrderInput, leadInput, messageInput, orderInput, paymentInput, productQuery, reviewInput, trackInput } from "../schemas/index.js";
+import { couponCheck, customOrderInput, leadInput, messageInput, orderInput, paymentInput, productQuery, reviewInput, searchQuery, trackInput } from "../schemas/index.js";
 
 export const publicRoutes = Router();
 
@@ -53,6 +53,25 @@ const inSeasonNow = (p) => p.months?.includes(Number(new Date().toLocaleDateStri
 // কেনা যায় এমন ফল আগে, তারপর স্টক শেষ, তারপর দাম বসানো হয়নি এমন (ছবি আছে এমনগুলো আগে)
 const rank = (p) => (p.variants.some((v) => v.stock > 0) ? 0 : p.variants[0].price ? 1 : p.images.length ? 2 : 3);
 const byRank = (a, b) => rank(a) - rank(b);
+// বাংলা নাম, ইংরেজি slug (apple), উৎস বা ক্যাটাগরির নাম, যেকোনোটা মিললেই
+const matching = (q) => [{ name: { contains: q } }, { slug: { contains: q } }, { origin: { contains: q } }, { category: { name: { contains: q } } }];
+const SUGGEST = 6;
+
+// সার্চ বক্সে লেখার সাথে সাথে পরামর্শ। খালি থাকলে বাছাই করা ফল।
+publicRoutes.get("/search", async (req, res) => {
+  const { q } = searchQuery.parse(req.query);
+  const where = { ...visible, ...(q ? { OR: matching(q) } : { isFeatured: true }) };
+  const [rows, total, categories] = await Promise.all([
+    prisma.product.findMany({ where, select: productSelect, orderBy: { id: "desc" }, take: 40 }),
+    prisma.product.count({ where }),
+    q ? prisma.category.findMany({ where: { AND: [liveCategory, { name: { contains: q } }] }, select: { name: true, slug: true }, take: 4 }) : [],
+  ]);
+  const products = rows.map(forCustomer).sort(byRank).slice(0, SUGGEST).map((p) => {
+    const v = p.variants.find((x) => x.stock > 0) ?? p.variants[0];
+    return { name: p.name, slug: p.slug, image: p.images[0]?.url ?? null, category: p.category.name, label: v.label, price: v.price, comparePrice: v.comparePrice, inStock: v.stock > 0 };
+  });
+  res.json({ products, categories, total });
+});
 
 publicRoutes.get("/settings", async (_req, res) => {
   const { id: _id, ...settings } = await getSettings();
@@ -120,7 +139,7 @@ publicRoutes.get("/products", async (req, res) => {
     where: {
       ...visible,
       ...(category && { AND: { category: { OR: [{ slug: category }, { parent: { slug: category } }] } } }),
-      ...(q && { OR: [{ name: { contains: q } }, { slug: { contains: q } }, { origin: { contains: q } }] }),
+      ...(q && { OR: matching(q) }),
       ...(featured && { isFeatured: true }),
     },
     select: productSelect,

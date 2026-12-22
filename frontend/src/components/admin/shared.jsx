@@ -126,7 +126,7 @@ export function PagedList({ path, labels, byDate, start = "ALL", children }) {
             </TabsList>
           </Tabs>
         </div>
-        <Input type="search" value={q} onChange={(e) => setFilter({ ...filter, q: e.target.value })} placeholder="Code, mobile or name" aria-label="Search orders" className="h-9 max-w-xs lg:ml-auto" />
+        <Input type="search" value={q} onChange={(e) => setFilter({ ...filter, q: e.target.value })} placeholder="Order code, phone number or name" aria-label="Search orders by code, phone or name" className="h-9 w-full sm:w-80 lg:ml-auto" />
         {byDate && (
           <label className="flex items-center gap-2 text-sm">Deliver on <Input type="date" value={date} onChange={(e) => setFilter({ ...filter, date: e.target.value })} className="h-9 w-40" /></label>
         )}

@@ -102,6 +102,7 @@ export const leadInput = z.object({
   landing: optional(190),
 });
 
+export const searchQuery = z.object({ q: text(100).optional() });
 export const productQuery = z.object({
   category: text(190).optional(),
   q: text(100).optional(),
@@ -186,8 +187,12 @@ const orderStatus = z.enum(["NEW", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELL
 const customStatus = z.enum(["NEW", "QUOTED", "ACCEPTED", "DELIVERED", "CANCELLED"]);
 
 // PAYMENT: টাকা মেলানো বাকি এমন অর্ডার
-export const orderQuery = z.object({ ...page, q: text(100).optional(), status: orderStatus.or(z.literal("PAYMENT")).optional(), date: date.optional() });
-export const customOrderQuery = z.object({ ...page, q: text(100).optional(), status: customStatus.optional() });
+// "+880 1712-345678" বা "০১৭১২৩৪৫৬৭৮" লিখলেও নম্বরটা মেলে
+const searchText = text(100)
+  .transform((q) => (/^[\d০-৯+\s-]+$/.test(q) ? toEnglishDigits(q).replace(/[\s+-]/g, "").replace(/^88(?=01)/, "") : q))
+  .optional();
+export const orderQuery = z.object({ ...page, q: searchText, status: orderStatus.or(z.literal("PAYMENT")).optional(), date: date.optional() });
+export const customOrderQuery = z.object({ ...page, q: searchText, status: customStatus.optional() });
 export const orderPatch = z.object({
   status: orderStatus.optional(),
   adminNote: text(1000).optional(),
