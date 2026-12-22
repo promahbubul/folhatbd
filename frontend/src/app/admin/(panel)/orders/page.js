@@ -1,8 +1,10 @@
 "use client";
 
 import { MessageCircle, Phone, Printer, Star } from "lucide-react";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { CustomerHistory } from "@/components/admin/customer-history";
+import { PaymentReview } from "@/components/admin/payment-review";
 import { PagedList, StatusBadge, useAdmin, useSave } from "@/components/admin/shared";
 import { OptionSelect } from "@/components/form-fields";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -55,6 +57,7 @@ function OrderCard({ order: o, riders, selected, onSelect }) {
             <div className="flex justify-between text-muted-foreground"><dt>Delivery</dt><dd>{taka(o.deliveryCharge)}</dd></div>
             <div className="flex justify-between border-t pt-1 text-base font-bold"><dt>Total</dt><dd>{taka(o.total)}</dd></div>
           </dl>
+          <PaymentReview key={`${o.paymentStatus}${o.trxId}`} order={o} />
           <div className="flex gap-2"><PrintLinks ids={[o.id]} /></div>
         </div>
         <div className="space-y-2">
@@ -70,13 +73,14 @@ function OrderCard({ order: o, riders, selected, onSelect }) {
   );
 }
 
-export default function Orders() {
+function Orders() {
+  const start = useSearchParams().get("status") ?? "ALL";
   const [selected, setSelected] = useState([]);
   const riderList = useAdmin("riders");
   const riders = Object.fromEntries((riderList.data ?? []).map((r) => [r.id, r.name]));
   const toggle = (id) => setSelected((ids) => (ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id]));
   return (
-    <PagedList path="orders" labels={ORDER_STATUS} byDate>
+    <PagedList key={start} start={start} path="orders" labels={{ ...ORDER_STATUS, PAYMENT: "Check payment" }} byDate>
       {(orders) => (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -95,4 +99,8 @@ export default function Orders() {
       )}
     </PagedList>
   );
+}
+
+export default function OrdersPage() {
+  return <Suspense><Orders /></Suspense>;
 }

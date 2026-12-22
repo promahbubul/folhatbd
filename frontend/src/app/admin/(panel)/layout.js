@@ -1,6 +1,6 @@
 "use client";
 
-import { BadgePercent, ChartNoAxesColumn, CircleHelp, CircleUser, ClipboardList, ExternalLink, FileText, History, Images, LayoutDashboard, LogOut, Mail, MapPin, Megaphone, NotebookPen, Package, PackageX, ReceiptText, PanelTop, PhoneMissed, Settings, ShoppingBasket, Star, Tags, TrendingUp, Truck, Users, Wallet } from "lucide-react";
+import { BadgePercent, ChartNoAxesColumn, CircleHelp, CircleUser, ClipboardList, CreditCard, ExternalLink, FileText, History, Images, LayoutDashboard, LogOut, Mail, MapPin, Megaphone, NotebookPen, Package, PackageX, ReceiptText, PanelTop, PhoneMissed, Settings, ShoppingBasket, Star, Tags, TrendingUp, Truck, Users, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -44,6 +44,7 @@ const groups = [
     ["/admin/pages", "Pages", FileText, OWNER],
     ["/admin/faqs", "FAQ", CircleHelp, OWNER],
     ["/admin/areas", "Delivery areas", MapPin, OWNER],
+    ["/admin/payment-methods", "Payment accounts", CreditCard, OWNER],
     ["/admin/settings", "Settings", Settings, OWNER],
   ]],
   ["Team", [

@@ -13,7 +13,7 @@ import { FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/f
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/lib/api";
-import { day, slotList, taka, today, ZONES } from "@/lib/format";
+import { day, PAYMENT, slotList, taka, today, ZONES } from "@/lib/format";
 import { priceOrder } from "@/lib/pricing";
 import { checkoutSchema, phone as phoneSchema } from "@/lib/schemas";
 import { getAttribution, track } from "@/lib/tracking";
@@ -39,15 +39,15 @@ function useLead(values, active) {
 }
 
 // lines: [{ variantId, quantity, price }], summary: অর্ডারের ফলের তালিকা, landing: অ্যাড পেজের slug
-export function OrderForm({ settings, areas, lines, subtotal, hasProblem, summary, landing, onPlaced, className }) {
+export function OrderForm({ settings, areas, methods, lines, subtotal, hasProblem, summary, landing, onPlaced, className }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [coupon, setCoupon] = useState(null);
   const { control, handleSubmit, setValue } = useForm({
     resolver: zodResolver(checkoutSchema),
-    defaultValues: { customerName: "", phone: "", address: "", zone: "INSIDE_DHAKA", areaId: ANY, deliveryDate: ANY, deliverySlot: ANY, note: "" },
+    defaultValues: { customerName: "", phone: "", address: "", zone: "INSIDE_DHAKA", areaId: ANY, deliveryDate: ANY, deliverySlot: ANY, note: "", paymentMethod: "COD" },
   });
-  const [zone, areaId, phone, name, address] = useWatch({ control, name: ["zone", "areaId", "phone", "customerName", "address"] });
+  const [zone, areaId, phone, name, address, paymentMethod] = useWatch({ control, name: ["zone", "areaId", "phone", "customerName", "address", "paymentMethod"] });
   const charges = { INSIDE_DHAKA: settings.deliveryInsideDhaka, OUTSIDE_DHAKA: settings.deliveryOutsideDhaka };
   const zoneAreas = areas.filter((a) => a.zone === zone);
   const charge = zoneAreas.find((a) => String(a.id) === areaId)?.charge ?? charges[zone];
@@ -55,6 +55,7 @@ export function OrderForm({ settings, areas, lines, subtotal, hasProblem, summar
   const chargeOf = (value, amount) => (priceOrder({ settings, zone: value, charge: amount, subtotal }).isFree ? "Free" : taka(amount));
   const inDhaka = zone === "INSIDE_DHAKA"; // ঢাকার বাইরে কুরিয়ারে যায়, দিন-সময় বেছে নেওয়া যায় না
   const slots = slotList(settings);
+  const payments = ["COD", ...new Set(methods.map((m) => m.type))];
   const dates = Array.from({ length: 6 }, (_, i) => today(i + 1));
   const items = lines.map(({ variantId, quantity }) => ({ variantId, quantity }));
 
@@ -119,6 +120,25 @@ export function OrderForm({ settings, areas, lines, subtotal, hasProblem, summar
           </div>
         )}
         <TextField control={control} name="note" label="Order note (optional)" multiline rows={2} />
+        {payments.length > 1 && (
+          <Controller
+            control={control}
+            name="paymentMethod"
+            render={({ field }) => (
+              <FieldSet>
+                <FieldLegend variant="label">How do you want to pay?</FieldLegend>
+                <RadioGroup value={field.value} onValueChange={field.onChange} className="grid-cols-2">
+                  {payments.map((type) => (
+                    <FieldLabel key={type} htmlFor={type} className="flex w-full cursor-pointer items-center gap-3 rounded border bg-card p-3 first:col-span-2">
+                      <RadioGroupItem id={type} value={type} />
+                      {PAYMENT[type]}
+                    </FieldLabel>
+                  ))}
+                </RadioGroup>
+              </FieldSet>
+            )}
+          />
+        )}
       </FieldGroup>
       <aside className="space-y-3 rounded border p-5 lg:sticky lg:top-36">
         <h2 className="text-lg font-semibold">Your order</h2>
@@ -134,7 +154,7 @@ export function OrderForm({ settings, areas, lines, subtotal, hasProblem, summar
         <Button type="submit" size="lg" className="h-12 w-full text-base" disabled={busy || hasProblem}>
           {busy && <Spinner />} {hasProblem ? "Fix the stock issue first" : "Confirm order"}
         </Button>
-        <p className="text-center text-sm text-muted-foreground">Pay in cash when your fruit arrives.</p>
+        <p className="text-center text-sm text-muted-foreground">{paymentMethod === "COD" ? "Pay in cash when your fruit arrives." : `Confirm first. The next page shows our ${paymentMethod === "BANK" ? "bank account" : `${PAYMENT[paymentMethod]} number`}.`}</p>
       </aside>
     </form>
   );

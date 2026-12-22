@@ -28,7 +28,7 @@ export function recordActivity(req, res, next) {
   if (VERBS[req.method] && area !== "uploads") {
     res.on("finish", () => {
       if (res.statusCode >= 400) return;
-      const name = req.body?.name ?? req.body?.title ?? req.body?.question ?? (id && `#${id}`);
+      const name = req.body?.name ?? req.body?.title ?? req.body?.question ?? req.body?.number ?? (id && `#${id}`);
       const action = res.locals.log ?? `${VERBS[req.method]} ${area}${name ? `: ${name}` : ""}`;
       prisma.activity.create({ data: { userName: req.user.name, action } }).catch((err) => console.error("Activity error:", err.message));
     });

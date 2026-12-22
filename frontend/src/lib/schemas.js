@@ -18,6 +18,7 @@ export const checkoutSchema = z.object({
   deliveryDate: z.string(),
   deliverySlot: z.string(),
   note: z.string().max(500),
+  paymentMethod: z.string(),
 });
 
 export const customOrderSchema = z.object({
@@ -28,6 +29,11 @@ export const customOrderSchema = z.object({
 });
 
 export const trackSchema = z.object({ code: z.string().trim().min(5, "Enter your order code"), phone });
+
+export const paymentSchema = z.object({
+  trxId: z.string().trim().min(6, "Enter the transaction ID").max(60),
+  paidFrom: z.string().trim().min(3, "Enter the number or account you sent from").max(100),
+});
 
 export const messageSchema = z.object({ name, phone, body: z.string().trim().min(5, "Write your message").max(2000) });
 

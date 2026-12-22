@@ -31,6 +31,8 @@ export const id = z.coerce.number().int().positive();
 const couponCode = z.string("Enter a coupon code").trim().toUpperCase().regex(/^[A-Z0-9-]{3,30}$/, "This coupon code isn't valid");
 export const couponCheck = z.object({ code: couponCode, phone: phone.nullish().catch(null) });
 
+const paymentType = z.enum(["COD", "BKASH", "NAGAD", "ROCKET", "BANK"], "Choose how to pay");
+
 export const orderInput = z.object({
   customerName: name,
   phone,
@@ -51,8 +53,23 @@ export const orderInput = z.object({
   utmCampaign: optional(190),
   landing: optional(190),
   coupon: couponCode.nullish(),
+  paymentMethod: paymentType.default("COD"),
   fbp: optional(200),
   fbc: optional(500),
+});
+
+// "bKash TrxID: 9ab 12c" এর ফাঁকা জায়গা ও বাংলা সংখ্যা ঠিক করে নেয়
+const trxId = z
+  .string("Enter the transaction ID")
+  .transform((s) => toEnglishDigits(s).replace(/\s/g, "").toUpperCase())
+  .pipe(z.string().regex(/^[A-Z0-9/-]{6,40}$/, "Enter the transaction ID exactly as in your message or receipt"));
+
+export const paymentInput = z.object({
+  code: text(20).toUpperCase(),
+  phone,
+  methodId: id,
+  trxId,
+  paidFrom: text(100).min(3, "Enter the number or account you sent from").transform(toEnglishDigits),
 });
 
 export const customOrderInput = z.object({
@@ -165,7 +182,8 @@ export const pageQuery = z.object({ page });
 const orderStatus = z.enum(["NEW", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"]);
 const customStatus = z.enum(["NEW", "QUOTED", "ACCEPTED", "DELIVERED", "CANCELLED"]);
 
-export const orderQuery = z.object({ page, q: text(100).optional(), status: orderStatus.optional(), date: date.optional() });
+// PAYMENT: টাকা মেলানো বাকি এমন অর্ডার
+export const orderQuery = z.object({ page, q: text(100).optional(), status: orderStatus.or(z.literal("PAYMENT")).optional(), date: date.optional() });
 export const customOrderQuery = z.object({ page, q: text(100).optional(), status: customStatus.optional() });
 export const orderPatch = z.object({
   status: orderStatus.optional(),
@@ -174,6 +192,11 @@ export const orderPatch = z.object({
   deliveryDate: date.nullable().optional(),
   deliverySlot: text(100).nullable().optional(),
 });
+export const paymentReview = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("CONFIRM"), amount: money.min(1, "Enter the amount you received"), method: paymentType.optional(), trxId: z.union([z.literal("").transform(() => null), z.null(), trxId]).optional() }),
+  z.object({ action: z.literal("REJECT") }),
+  z.object({ action: z.literal("REFUND") }),
+]);
 export const customOrderPatch = z.object({
   status: customStatus.optional(),
   quotedPrice: money.nullable().optional(),
@@ -249,6 +272,31 @@ export const areaInput = z.object({
   sortOrder: z.coerce.number().int().default(0),
   isActive: z.boolean().default(true),
 });
+const accountFields = { accountName: optional(100), instructions: optional(1000), sortOrder: z.coerce.number().int().default(0), isActive: z.boolean().default(true) };
+const none = z.any().transform(() => null).default(null);
+const digits = z.string("Enter the account number").transform((s) => toEnglishDigits(s).replace(/[\s-]/g, ""));
+export const paymentMethodInput = z.discriminatedUnion("type", [
+  z.object({
+    ...accountFields,
+    type: z.enum(["BKASH", "NAGAD", "ROCKET"]),
+    accountType: z.enum(["PERSONAL", "AGENT", "MERCHANT"], "Choose the account type"),
+    // Rocket নম্বরের শেষে একটি বাড়তি সংখ্যা থাকতে পারে
+    number: digits.pipe(z.string().regex(/^01[3-9]\d{8,9}$/, "Enter a valid account number")),
+    bankName: none,
+    branch: none,
+    routing: none,
+  }).refine((m) => m.type === "ROCKET" || m.number.length === 11, "Enter a valid 11-digit account number"),
+  z.object({
+    ...accountFields,
+    type: z.literal("BANK"),
+    accountType: none,
+    number: digits.pipe(z.string().regex(/^\d{6,30}$/, "Enter a valid account number")),
+    accountName: text(100).min(2, "Enter the account name"),
+    bankName: text(100).min(2, "Enter the bank name"),
+    branch: optional(100),
+    routing: optional(20),
+  }),
+]);
 export const reportQuery = z
   .object({ from: day, to: day })
   .refine((v) => v.from <= v.to, "The start date must be before the end date")

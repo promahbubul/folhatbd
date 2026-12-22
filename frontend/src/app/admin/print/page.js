@@ -7,7 +7,7 @@ import { Suspense } from "react";
 import { Loadable, useAdmin } from "@/components/admin/shared";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
-import { dateTime, day, num, taka, ZONES } from "@/lib/format";
+import { dateTime, day, dueOf, num, PAYMENT, taka, ZONES } from "@/lib/format";
 
 function Sheet({ order: o, packing, shop }) {
   return (
@@ -53,13 +53,15 @@ function Sheet({ order: o, packing, shop }) {
         </tbody>
       </table>
       {packing ? (
-        <p className="text-lg font-bold">Collect {taka(o.total)}</p>
+        <p className="text-lg font-bold">{dueOf(o) ? `Collect ${taka(dueOf(o))}` : "Paid. Nothing to collect."}</p>
       ) : (
         <dl className="ml-auto w-56 space-y-1">
           <div className="flex justify-between"><dt>Subtotal</dt><dd>{taka(o.subtotal)}</dd></div>
           {o.discount > 0 && <div className="flex justify-between"><dt>Discount</dt><dd>{taka(-o.discount)}</dd></div>}
           <div className="flex justify-between"><dt>Delivery</dt><dd>{taka(o.deliveryCharge)}</dd></div>
           <div className="flex justify-between border-t border-black pt-1 text-lg font-bold"><dt>Total</dt><dd>{taka(o.total)}</dd></div>
+          {o.paidAmount > 0 && <div className="flex justify-between"><dt>Paid{o.paymentMethod !== "COD" && `, ${PAYMENT[o.paymentMethod]}`}</dt><dd>{taka(o.paidAmount)}</dd></div>}
+          {o.paidAmount > 0 && <div className="flex justify-between font-bold"><dt>Due</dt><dd>{taka(dueOf(o))}</dd></div>}
         </dl>
       )}
       {o.note && <p>Customer note: {o.note}</p>}

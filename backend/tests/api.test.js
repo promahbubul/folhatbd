@@ -309,7 +309,7 @@ test("roles", async () => {
   const as = (who, ...args) => { cookie = staff[who].cookie; return api(...args, true).finally(() => { cookie = owner; }); };
 
   for (const p of ["orders", "custom-orders", "messages", "buying", "wastes", "stock", "deliveries", "stats", "riders", "leads", "reviews"]) assert.equal((await as("manager", "GET", "/api/admin/" + p, null)).s, 200, p);
-  for (const p of ["products", "purchases", "expenses", "staff", "activity", "settings", "report?from=2026-01-01&to=2026-01-31", "ads?from=2026-01-01&to=2026-01-31", "campaigns", "coupons", "landings", "areas"]) {
+  for (const p of ["products", "purchases", "expenses", "staff", "activity", "settings", "report?from=2026-01-01&to=2026-01-31", "ads?from=2026-01-01&to=2026-01-31", "campaigns", "coupons", "landings", "areas", "payment-methods"]) {
     assert.equal((await as("manager", "GET", "/api/admin/" + p, null)).s, 403, p);
     assert.equal((await as("rider", "GET", "/api/admin/" + p, null)).s, 403, p);
   }
@@ -537,4 +537,85 @@ test("unfinished orders", async () => {
   assert.equal((await list()).length, 0);
   await send(); assert.equal((await list()).length, 0); // অর্ডারের ঠিক পরে দেরিতে আসা তথ্য
   assert.equal((await api("GET", "/api/admin/leads")).s, 401);
+});
+
+test("manual payments", async () => {
+  const variantId = (await product("apple-kul")).variants[0].id;
+  const items = [{ variantId, quantity: 1 }];
+  assert.equal((await place({ items, paymentMethod: "BKASH" })).s, 409); // অ্যাকাউন্ট নেই
+  const bad = await api("POST", "/api/admin/payment-methods", { type: "BKASH", accountType: "PERSONAL", number: "0171" }, true);
+  assert.equal(bad.s, 400);
+  assert.equal((await api("POST", "/api/admin/payment-methods", { type: "BANK", number: "1234567890" }, true)).s, 400); // ব্যাংকের নাম লাগে
+  const m = await api("POST", "/api/admin/payment-methods", { type: "BKASH", accountType: "PERSONAL", number: "০১৭১১-০০০০০১", bankName: "x" }, true);
+  assert.equal(m.s, 201, JSON.stringify(m.b)); assert.equal(m.b.number, "01711000001"); assert.equal(m.b.bankName, null);
+  const bank = await api("POST", "/api/admin/payment-methods", { type: "BANK", number: "1234 5678 90", accountName: "ফলহাট", bankName: "ডাচ-বাংলা ব্যাংক", routing: "090260", isActive: false }, true);
+  assert.equal(bank.s, 201, JSON.stringify(bank.b));
+  const methods = (await api("GET", "/api/payment-methods")).b;
+  assert.deepEqual(methods.map((x) => x.type), ["BKASH"]); // বন্ধটা দেখায় না
+
+  const phone = "01712000071";
+  const o = await place({ phone, items, paymentMethod: "BKASH" });
+  assert.equal(o.s, 201);
+  const { code, total } = o.b;
+  const pay = (x) => api("POST", "/api/payments", { code, phone, methodId: m.b.id, trxId: "9ab 12cd3ef", paidFrom: "01812000000", ...x });
+  assert.equal((await pay({ phone: "01712000072" })).s, 404);
+  assert.equal((await pay({ methodId: bank.b.id })).s, 409);
+  assert.equal((await pay({ trxId: "abc" })).s, 400);
+  assert.equal((await pay()).s, 201);
+  assert.equal((await pay({ trxId: "OTHER12345" })).s, 409); // মেলানো চলছে
+  let t = (await api("POST", "/api/track", { code, phone })).b;
+  assert.equal(t.paymentStatus, "PENDING"); assert.equal(t.trxId, "9AB12CD3EF"); assert.equal(t.paidAmount, 0);
+  assert.equal((await api("GET", "/api/admin/stats", null, true)).b.paymentsToCheck, 1);
+  const pending = (await api("GET", "/api/admin/orders?status=PAYMENT", null, true)).b.items;
+  assert.deepEqual(pending.map((x) => x.code), [code]);
+  assert.equal(pending[0].paidTo, "01711000001");
+  assert.equal((await api("GET", "/api/admin/orders?q=9AB12", null, true)).b.items[0].code, code);
+
+  // একই TrxID অন্য অর্ডারে চলে না
+  const o2 = (await place({ phone, items, paymentMethod: "BKASH" })).b;
+  const dup = await api("POST", "/api/payments", { code: o2.code, phone, methodId: m.b.id, trxId: "9AB12CD3EF", paidFrom: "01812000000" });
+  assert.equal(dup.s, 409); assert.match(dup.b.message, /already used/);
+
+  const id = pending[0].id;
+  const review = (x) => api("PATCH", `/api/admin/orders/${id}/payment`, x, true);
+  assert.equal((await review({ action: "REFUND" })).s, 409);
+  assert.equal((await review({ action: "REJECT" })).s, 200);
+  t = (await api("POST", "/api/track", { code, phone })).b;
+  assert.equal(t.paymentStatus, "REJECTED"); assert.equal(t.trxId, null);
+  // ছেড়ে দেওয়া TrxID এখন ঠিক অর্ডারে দেওয়া যায়
+  assert.equal((await api("POST", "/api/payments", { code: o2.code, phone, methodId: m.b.id, trxId: "9AB12CD3EF", paidFrom: "01812000000" })).s, 201);
+  assert.equal((await pay({ trxId: "NEWTRX1234" })).s, 201);
+  assert.equal((await review({ action: "CONFIRM", amount: 0 })).s, 400);
+  const part = total - 100;
+  const c = await review({ action: "CONFIRM", amount: part });
+  assert.equal(c.s, 200); assert.equal(c.b.paymentStatus, "PAID"); assert.equal(c.b.paidAmount, part);
+  assert.equal((await review({ action: "CONFIRM", amount: part })).s, 409);
+  assert.equal((await pay({ trxId: "AGAIN12345" })).s, 409);
+  const acts = (await api("GET", "/api/admin/activity", null, true)).b;
+  assert((acts.items ?? acts).some((a) => a.action.includes(`${code}: received`)));
+
+  // ডেলিভারিতে বাকিটুকু
+  await api("PATCH", `/api/admin/orders/${id}`, { status: "CONFIRMED", riderId: (await api("GET", "/api/admin/riders", null, true)).b[0].id }, true);
+  const d = (await api("GET", "/api/admin/deliveries", null, true)).b.find((x) => x.code === code);
+  assert.equal(d.total - d.paidAmount, 100);
+  const printed = (await api("GET", `/api/admin/orders/print?ids=${id}`, null, true)).b[0];
+  assert.equal(printed.paidAmount, part);
+
+  // বাতিল হলে টাকা ফেরত
+  await api("PATCH", `/api/admin/orders/${id}`, { status: "CANCELLED" }, true);
+  const r = await review({ action: "REFUND" });
+  assert.equal(r.b.paymentStatus, "REFUNDED"); assert.equal(r.b.paidAmount, 0);
+  assert.equal((await pay({ trxId: "LATE123456" })).s, 409); // বাতিল অর্ডার
+
+  // ক্যাশের অর্ডারে স্টাফ নিজে টাকা লিখতে পারেন, ক্রেতা পরে অনলাইনে দিতে পারেন
+  const cash = (await place({ phone, items })).b;
+  const cashId = (await findOrder(cash.code)).id;
+  assert.equal((await findOrder(cash.code)).paymentMethod, "COD");
+  assert.equal((await api("POST", "/api/payments", { code: cash.code, phone, methodId: m.b.id, trxId: "CASHTOBK12", paidFrom: "01812000000" })).s, 201);
+  assert.equal((await findOrder(cash.code)).paymentMethod, "BKASH");
+  const cash2 = (await place({ phone, items })).b;
+  const own = await api("PATCH", `/api/admin/orders/${(await findOrder(cash2.code)).id}/payment`, { action: "CONFIRM", amount: cash2.total, method: "NAGAD", trxId: "" }, true);
+  assert.equal(own.s, 200); assert.equal(own.b.paymentMethod, "NAGAD"); assert.equal(own.b.trxId, null);
+  assert.ok(cashId);
+  assert.equal((await api("PATCH", `/api/admin/orders/${id}/payment`, { action: "CONFIRM", amount: 10 })).s, 401);
 });

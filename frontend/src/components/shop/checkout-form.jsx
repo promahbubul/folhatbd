@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { track } from "@/lib/tracking";
 import { useCart, useCartLines } from "@/store/cart";
 
-export function CheckoutForm({ settings, areas }) {
+export function CheckoutForm({ settings, areas, methods }) {
   const { hydrated, lines, count, subtotal, hasProblem } = useCartLines();
   const [placed, setPlaced] = useState(false);
 
@@ -32,6 +32,7 @@ export function CheckoutForm({ settings, areas }) {
     <OrderForm
       settings={settings}
       areas={areas}
+      methods={methods}
       lines={lines}
       subtotal={subtotal}
       hasProblem={hasProblem}

@@ -1,14 +1,15 @@
 import { Router } from "express";
 import { sendPurchaseEvent } from "../lib/meta.js";
 import { assertNotBlocked, createOrder } from "../lib/orders.js";
+import { publicMethods, submitPayment } from "../lib/payments.js";
 import { findCoupon } from "../lib/pricing.js";
 import { prisma } from "../lib/prisma.js";
 import { productReviews } from "../lib/reviews.js";
 import { liveCategory, packsLeft } from "../lib/stock.js";
-import { notifyCustomOrder, notifyMessage, notifyOrder } from "../lib/telegram.js";
+import { notifyCustomOrder, notifyMessage, notifyOrder, notifyPayment } from "../lib/telegram.js";
 import { customOrderCode, getSettings, HttpError } from "../lib/utils.js";
 import { limit } from "../middleware/index.js";
-import { couponCheck, customOrderInput, leadInput, messageInput, orderInput, productQuery, reviewInput, trackInput } from "../schemas/index.js";
+import { couponCheck, customOrderInput, leadInput, messageInput, orderInput, paymentInput, productQuery, reviewInput, trackInput } from "../schemas/index.js";
 
 export const publicRoutes = Router();
 
@@ -66,6 +67,10 @@ publicRoutes.get("/areas", async (_req, res) => {
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     }),
   );
+});
+
+publicRoutes.get("/payment-methods", async (_req, res) => {
+  res.json(await publicMethods());
 });
 
 publicRoutes.get("/categories", async (_req, res) => {
@@ -186,6 +191,11 @@ publicRoutes.post("/orders", limit(20), async (req, res) => {
   res.status(201).json({ code: order.code, total: order.total });
 });
 
+publicRoutes.post("/payments", limit(15), async (req, res) => {
+  void notifyPayment(await submitPayment(paymentInput.parse(req.body)));
+  res.status(201).json({ ok: true });
+});
+
 publicRoutes.post("/custom-orders", limit(10), async (req, res) => {
   const data = customOrderInput.parse(req.body);
   await assertNotBlocked(data.phone);
@@ -228,6 +238,10 @@ publicRoutes.post("/track", limit(30), async (req, res) => {
       discount: true,
       deliveryCharge: true,
       total: true,
+      paymentMethod: true,
+      paymentStatus: true,
+      paidAmount: true,
+      trxId: true,
       deliveryDate: true,
       deliverySlot: true,
       createdAt: true,

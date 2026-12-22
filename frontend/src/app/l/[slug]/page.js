@@ -32,7 +32,7 @@ export async function generateMetadata({ params }) {
 export default async function LandingPage({ params }) {
   const page = await load(params);
   if (!page) notFound();
-  const [settings, areas, faqs] = await Promise.all([get("/settings"), get("/areas"), get("/faqs")]);
+  const [settings, areas, faqs, methods] = await Promise.all([get("/settings"), get("/areas"), get("/faqs"), get("/payment-methods")]);
   const { product } = page;
   const variant = product.variants.find((v) => v.stock > 0) ?? product.variants[0];
   const facts = [["Origin", product.origin], ["Taste", product.taste], ["Season", product.season]].filter(([, v]) => v);
@@ -67,7 +67,7 @@ export default async function LandingPage({ params }) {
       </section>
 
       {product.reviews.count > 0 && <ReviewList reviews={product.reviews} />}
-      <LandingOrder product={product} settings={settings} areas={areas} slug={page.slug} />
+      <LandingOrder product={product} settings={settings} areas={areas} methods={methods} slug={page.slug} />
       {faqs.length > 0 && (
         <section className="space-y-4">
           <h2 className="text-xl font-bold">Common questions</h2>

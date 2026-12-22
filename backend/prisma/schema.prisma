@@ -185,33 +185,79 @@ enum DeliveryZone {
   OUTSIDE_DHAKA
 }
 
+enum PaymentType {
+  COD
+  BKASH
+  NAGAD
+  ROCKET
+  BANK
+}
+
+enum PaymentStatus {
+  UNPAID
+  PENDING // ক্রেতা TrxID দিয়েছেন, আমরা এখনো মিলাইনি
+  PAID
+  REJECTED
+  REFUNDED
+}
+
+enum AccountType {
+  PERSONAL
+  AGENT
+  MERCHANT
+}
+
+// যে অ্যাকাউন্টে ক্রেতা নিজে টাকা পাঠান
+model PaymentMethod {
+  id           Int          @id @default(autoincrement())
+  type         PaymentType
+  accountType  AccountType? // ব্যাংকের বেলায় খালি
+  number       String       @db.VarChar(40)
+  accountName  String?
+  bankName     String?
+  branch       String?
+  routing      String?      @db.VarChar(20)
+  instructions String?      @db.Text
+  sortOrder    Int          @default(0)
+  isActive     Boolean      @default(true)
+
+  @@map("payment_methods")
+}
+
 model Order {
-  id             Int          @id @default(autoincrement())
-  code           String       @unique
+  id             Int           @id @default(autoincrement())
+  code           String        @unique
   customerName   String
-  phone          String       @db.VarChar(20)
-  address        String       @db.Text
+  phone          String        @db.VarChar(20)
+  address        String        @db.Text
   zone           DeliveryZone
-  note           String?      @db.Text
-  adminNote      String?      @db.Text
+  note           String?       @db.Text
+  adminNote      String?       @db.Text
   subtotal       Int
   deliveryCharge Int
   total          Int
-  status         OrderStatus  @default(NEW)
+  status         OrderStatus   @default(NEW)
   utmSource      String?
   utmCampaign    String?
   landing        String? // কোন অ্যাড পেজ থেকে
   couponCode     String?
-  discount       Int          @default(0)
+  discount       Int           @default(0)
   area           String?
-  deliveryDate   DateTime?    @db.Date
+  deliveryDate   DateTime?     @db.Date
   deliverySlot   String?
   riderId        String?
-  rider          User?        @relation(fields: [riderId], references: [id], onDelete: SetNull)
-  riderNote      String?      @db.Text
+  rider          User?         @relation(fields: [riderId], references: [id], onDelete: SetNull)
+  riderNote      String?       @db.Text
   deliveredAt    DateTime?
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  paymentMethod  PaymentType   @default(COD)
+  paymentStatus  PaymentStatus @default(UNPAID)
+  paidTo         String? // কোন অ্যাকাউন্টে পাঠিয়েছেন
+  paidFrom       String?
+  trxId          String?       @unique @db.VarChar(40)
+  paidAmount     Int           @default(0) // হাতে তুলতে হবে = total - paidAmount
+  paidAt         DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
   items          OrderItem[]
   reviews        Review[]
 
@@ -221,6 +267,7 @@ model Order {
   @@index([deliveredAt])
   @@index([couponCode])
   @@index([createdAt])
+  @@index([paymentStatus])
   @@map("orders")
 }
 

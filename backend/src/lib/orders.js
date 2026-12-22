@@ -16,6 +16,9 @@ export async function createOrder({ items, areaId, zone, deliveryDate, deliveryS
   if (deliverySlot && !slotList(settings).includes(deliverySlot))
     throw new HttpError(409, "This delivery time has changed. Please choose it again.");
 
+  if (customer.paymentMethod !== "COD" && !(await prisma.paymentMethod.count({ where: { type: customer.paymentMethod, isActive: true } })))
+    throw new HttpError(409, "This way to pay is not available now. Please choose another.");
+
   const quantities = new Map();
   for (const i of items) quantities.set(i.variantId, (quantities.get(i.variantId) ?? 0) + i.quantity);
   const ids = [...quantities.keys()];

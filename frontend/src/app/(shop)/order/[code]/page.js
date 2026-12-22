@@ -1,6 +1,7 @@
 import { CircleCheck } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { OrderPayment } from "@/components/shop/payment-box";
 import { buttonVariants } from "@/components/ui/button";
 
 export const metadata = { title: "Order placed", robots: { index: false } };
@@ -19,6 +20,7 @@ export default async function OrderPlaced({ params }) {
         <p className="text-3xl font-bold tracking-wider select-all">{code}</p>
         <p className="mt-1 text-sm text-muted-foreground">Write this down or take a screenshot.</p>
       </div>
+      {!custom && <OrderPayment code={code} />}
       <div className="grid gap-3 sm:grid-cols-2">
         <Link href={`/track?code=${code}`} className={buttonVariants({ size: "lg", className: "h-11" })}>Track this order</Link>
         <Link href="/products" className={buttonVariants({ size: "lg", variant: "outline", className: "h-11" })}>Keep shopping</Link>

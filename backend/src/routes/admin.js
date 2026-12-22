@@ -165,6 +165,7 @@ for (const [path, model, schema, orderBy = bySort] of [
   ["faqs", prisma.faq, s.faqInput],
   ["banners", prisma.banner, s.bannerInput],
   ["areas", prisma.deliveryArea, s.areaInput],
+  ["payment-methods", prisma.paymentMethod, s.paymentMethodInput],
   ["coupons", prisma.coupon, s.couponInput, newest],
   ["landings", prisma.landing, s.landingInput, newest],
 ]) {

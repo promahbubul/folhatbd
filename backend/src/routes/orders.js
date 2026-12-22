@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { updateOrder, WAITING } from "../lib/orders.js";
+import { reviewPayment } from "../lib/payments.js";
 import { paginate } from "../lib/paginate.js";
 import { prisma } from "../lib/prisma.js";
 import { itemParts, takeStock } from "../lib/stock.js";
@@ -14,9 +15,9 @@ const isOwner = (req) => req.user.role === "owner";
 const hideCost = (req, { items, cost, ...order }) =>
   isOwner(req) ? { ...order, cost, ...(items && { items }) } : { ...order, ...(items && { items: items.map(({ costPrice: _, ...i }) => i) }) };
 
-const search = ({ q, status }) => ({
-  ...(q && { OR: [{ code: { contains: q } }, { phone: { contains: q } }, { customerName: { contains: q } }] }),
-  ...(status && { status }),
+const search = ({ q, status }, more = []) => ({
+  ...(q && { OR: [{ code: { contains: q } }, { phone: { contains: q } }, { customerName: { contains: q } }, ...more.map((f) => ({ [f]: { contains: q } }))] }),
+  ...(status && (status === "PAYMENT" ? { paymentStatus: "PENDING" } : { status })),
 });
 
 // ---------- ড্যাশবোর্ড ----------
@@ -27,7 +28,7 @@ orderRoutes.get("/stats", async (req, res) => {
   const days = Array.from({ length: DAYS }, (_, i) => dhakaDay(Date.now() - (DAYS - 1 - i) * 86_400_000));
   const since = dayStart(days[0]);
 
-  const [placed, delivered, newOrders, newCustomOrders, unreadMessages, openLeads, newReviews, lowStock] = await Promise.all([
+  const [placed, delivered, newOrders, newCustomOrders, unreadMessages, openLeads, newReviews, paymentsToCheck, lowStock] = await Promise.all([
     prisma.order.findMany({ where: { createdAt: { gte: since }, status: { not: "CANCELLED" } }, select: { createdAt: true, utmSource: true } }),
     isOwner(req) ? prisma.order.findMany({ where: { status: "DELIVERED", deliveredAt: { gte: since } }, include: { items: true } }) : [],
     prisma.order.count({ where: { status: "NEW" } }),
@@ -35,6 +36,7 @@ orderRoutes.get("/stats", async (req, res) => {
     prisma.message.count({ where: { isRead: false } }),
     prisma.lead.count({ where: { isCalled: false, updatedAt: { gte: leadSince() } } }),
     prisma.review.count({ where: { status: "PENDING" } }),
+    prisma.order.count({ where: { paymentStatus: "PENDING" } }),
     prisma.product.findMany({
       where: { components: { none: {} }, stock: { lte: 5 }, isActive: true, preorder: false, variants: { some: { isActive: true, price: { gt: 0 } } } },
       select: { id: true, name: true, unit: true, stock: true },
@@ -65,6 +67,7 @@ orderRoutes.get("/stats", async (req, res) => {
     unreadMessages,
     openLeads,
     newReviews,
+    paymentsToCheck,
     ordersToday: rows.at(-1).orders,
     ...(isOwner(req) && {
       today: rows.at(-1),
@@ -117,7 +120,7 @@ const orderInclude = { items: true, rider: { select: { id: true, name: true } } 
 
 orderRoutes.get("/orders", async (req, res) => {
   const { page, date, ...query } = s.orderQuery.parse(req.query);
-  const result = await paginate(prisma.order, page, { where: { ...search(query), ...(date && { deliveryDate: date }) }, include: orderInclude });
+  const result = await paginate(prisma.order, page, { where: { ...search(query, ["trxId"]), ...(date && { deliveryDate: date }) }, include: orderInclude });
   res.json({ ...result, items: (await withHistory(result.items)).map((o) => hideCost(req, o)) });
 });
 // প্রিন্টের জন্য: ?ids=1,2,3
@@ -128,6 +131,12 @@ orderRoutes.get("/orders/print", async (req, res) => {
 });
 orderRoutes.patch("/orders/:id", async (req, res) => {
   const { order, log } = await updateOrder(paramId(req), s.orderPatch.parse(req.body));
+  res.locals.log = log;
+  res.json(hideCost(req, order));
+});
+
+orderRoutes.patch("/orders/:id/payment", async (req, res) => {
+  const { order, log } = await reviewPayment(paramId(req), s.paymentReview.parse(req.body));
   res.locals.log = log;
   res.json(hideCost(req, order));
 });

@@ -7,7 +7,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { num, taka } from "@/lib/format";
 import { track } from "@/lib/tracking";
 
-export function LandingOrder({ product, settings, areas, slug }) {
+export function LandingOrder({ product, settings, areas, methods, slug }) {
   const pack = usePack(product);
   const { variant, quantity, soldOut } = pack;
   const section = useRef(null);
@@ -34,6 +34,7 @@ export function LandingOrder({ product, settings, areas, slug }) {
       <OrderForm
         settings={settings}
         areas={areas}
+        methods={methods}
         lines={[{ variantId: variant.id, quantity, price: variant.price }]}
         subtotal={variant.price * quantity}
         hasProblem={soldOut || quantity > variant.stock}

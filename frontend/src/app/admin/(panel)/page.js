@@ -41,6 +41,7 @@ export default function Dashboard() {
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat label="New orders" value={num(s.newOrders)} note="Waiting to be confirmed" href="/admin/orders" />
+            <Stat label="Payments to check" value={num(s.paymentsToCheck)} note="Transaction ID given" href="/admin/orders?status=PAYMENT" />
             <Stat label="New custom orders" value={num(s.newCustomOrders)} note="Waiting for a price" href="/admin/custom-orders" />
             <Stat label="Unread messages" value={num(s.unreadMessages)} note="From the contact page" href="/admin/messages" />
             <Stat label="Unfinished orders" value={num(s.openLeads)} note="Not called yet" href="/admin/leads" />

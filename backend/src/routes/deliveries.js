@@ -20,7 +20,7 @@ deliveryRoutes.get("/deliveries", async (req, res) => {
       },
       select: {
         id: true, code: true, status: true, customerName: true, phone: true, address: true, area: true, zone: true, note: true,
-        total: true, deliveryDate: true, deliverySlot: true, riderNote: true, deliveredAt: true,
+        total: true, paidAmount: true, paymentMethod: true, paymentStatus: true, deliveryDate: true, deliverySlot: true, riderNote: true, deliveredAt: true,
         rider: { select: { id: true, name: true } },
         items: { select: { id: true, productName: true, label: true, quantity: true } },
       },

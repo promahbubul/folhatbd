@@ -73,8 +73,8 @@ const VARIANTS = { NEW: "default", CANCELLED: "destructive", DELIVERED: "seconda
 export const StatusBadge = ({ status, labels }) => <Badge variant={VARIANTS[status] ?? "outline"}>{labels[status]}</Badge>;
 
 // অর্ডার ও কাস্টম অর্ডার দুই তালিকার ফিল্টার, সার্চ ও পেজ বদল
-export function PagedList({ path, labels, byDate, children }) {
-  const [filter, setFilter] = useState({ page: 1, status: "ALL", q: "", date: "" });
+export function PagedList({ path, labels, byDate, start = "ALL", children }) {
+  const [filter, setFilter] = useState({ page: 1, status: start, q: "", date: "" });
   const { page, status, q, date } = filter;
   const query = useAdmin(path, { page, q: q || undefined, date: date || undefined, status: status === "ALL" ? undefined : status });
   return (

@@ -6,6 +6,7 @@ import { Check, RotateCcw } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { TextField } from "@/components/form-fields";
+import { PaymentBox } from "@/components/shop/payment-box";
 import { ReviewForm } from "@/components/shop/review-form";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
@@ -62,7 +63,7 @@ function OrderAgain({ items }) {
   );
 }
 
-function OrderDetails({ order: o, onReviewed }) {
+function OrderDetails({ order: o, onChange }) {
   const toReview = o.status === "DELIVERED" ? o.items.filter((i, n) => i.productId && !o.reviewed.includes(i.productId) && o.items.findIndex((x) => x.productId === i.productId) === n) : [];
   return (
     <>
@@ -74,8 +75,9 @@ function OrderDetails({ order: o, onReviewed }) {
         <div className="flex justify-between text-muted-foreground"><dt>Delivery</dt><dd>{o.deliveryCharge ? taka(o.deliveryCharge) : "Free"}</dd></div>
         <div className="flex justify-between text-lg font-bold"><dt>Total</dt><dd>{taka(o.total)}</dd></div>
       </dl>
+      <div className="border-t pt-4 empty:hidden"><PaymentBox order={o} onDone={onChange} /></div>
       <OrderAgain items={o.items} />
-      {toReview.map((i) => <ReviewForm key={i.productId} order={o} item={i} onDone={onReviewed} />)}
+      {toReview.map((i) => <ReviewForm key={i.productId} order={o} item={i} onDone={onChange} />)}
     </>
   );
 }
@@ -133,7 +135,7 @@ export function TrackOrder({ code }) {
           {o.deliveryDate && <p>Delivery on <strong>{day(o.deliveryDate)}</strong>{o.deliverySlot && `, ${o.deliverySlot}`}</p>}
           <Steps labels={o.type === "order" ? ORDER_STATUS : CUSTOM_STATUS} status={o.status} />
           {o.type === "order" ? (
-            <OrderDetails order={o} onReviewed={() => find.mutate({ code: o.code, phone: o.phone })} />
+            <OrderDetails order={o} onChange={() => find.mutate({ code: o.code, phone: o.phone })} />
           ) : (
             <div className="space-y-2 border-t pt-4">
               <p className="whitespace-pre-line">{o.details}</p>

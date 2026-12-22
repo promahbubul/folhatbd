@@ -32,6 +32,11 @@ export const CUSTOM_STATUS = {
   DELIVERED: "Delivered",
   CANCELLED: "Cancelled",
 };
+export const PAYMENT = { COD: "Cash on delivery", BKASH: "bKash", NAGAD: "Nagad", ROCKET: "Rocket", BANK: "Bank transfer" };
+export const PAYMENT_STATUS = { UNPAID: "Not paid yet", PENDING: "Check payment", PAID: "Paid", REJECTED: "Not found", REFUNDED: "Refunded" };
+export const ACCOUNT_TYPES = { PERSONAL: "Personal (Send Money)", AGENT: "Agent (Cash Out)", MERCHANT: "Merchant (Payment)" };
+// ডেলিভারির সময় হাতে যা তুলতে হবে
+export const dueOf = (order) => Math.max(0, order.total - order.paidAmount);
 export const ROLES = { owner: "Owner", manager: "Order manager", rider: "Delivery person" };
 export const EXPENSES = { ADS: "Facebook ads", DELIVERY: "Delivery and transport", PACKAGING: "Packaging", STAFF: "Staff", OTHER: "Other" };
 export const ZONES = { INSIDE_DHAKA: "Inside Dhaka", OUTSIDE_DHAKA: "Outside Dhaka" };
