@@ -75,7 +75,7 @@ export function MegaMenu({ menu }) {
             )}
           </NavigationMenu.Item>
         ))}
-        <NavigationMenu.Item className="ml-auto"><MenuLink href="/offers" className={cn(top, "text-brand")}>Offers</MenuLink></NavigationMenu.Item>
+        <NavigationMenu.Item className="ml-auto"><MenuLink href="/offers" className={cn(top, "font-semibold text-primary")}>Offers</MenuLink></NavigationMenu.Item>
         <NavigationMenu.Item><MenuLink href="/custom-order" className={top}>Custom order</MenuLink></NavigationMenu.Item>
       </NavigationMenu.List>
       <NavigationMenu.Portal>

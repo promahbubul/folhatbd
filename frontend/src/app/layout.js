@@ -7,6 +7,8 @@ const anek = Anek_Bangla({ variable: "--font-anek", subsets: ["bengali", "latin"
 
 const description = "বাদামতলী থেকে পাইকারি দরে কেনা ফল কম দামে আপনার ঘরে। ক্যাশ অন ডেলিভারি।";
 
+export const viewport = { themeColor: "#c8243d" };
+
 export const metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: "Folhat BD | Fresh fruit at low prices in Dhaka", template: "%s | Folhat BD" },

@@ -146,7 +146,7 @@ export function OrderForm({ settings, areas, methods, lines, subtotal, hasProble
         <CouponBox coupon={coupon} short={price.toCoupon} phone={phoneSchema.safeParse(phone).data} onChange={setCoupon} />
         <dl className="space-y-1 border-t pt-3">
           <div className="flex justify-between"><dt>Subtotal</dt><dd>{taka(subtotal)}</dd></div>
-          {price.discount > 0 && <div className="flex justify-between text-primary"><dt>Coupon discount</dt><dd>{taka(-price.discount)}</dd></div>}
+          {price.discount > 0 && <div className="flex justify-between text-brand"><dt>Coupon discount</dt><dd>{taka(-price.discount)}</dd></div>}
           <div className="flex justify-between"><dt>Delivery</dt><dd>{price.delivery ? taka(price.delivery) : "Free"}</dd></div>
           <div className="flex justify-between pt-1 text-xl font-bold"><dt>Total</dt><dd>{taka(price.total)}</dd></div>
         </dl>

@@ -23,7 +23,7 @@ export function MobileMenu({ menu }) {
         <nav aria-label="Menu" className="flex-1 overflow-y-auto px-4 pb-8">
           {row("/products", "All fruits")}
           {row("/products?inSeason=true", "In season now")}
-          {row("/offers", "Offers", "text-brand")}
+          {row("/offers", "Offers", "font-semibold text-primary")}
           <Accordion>
             {menu.filter((g) => g.children.length).map((g) => (
               <AccordionItem key={g.slug} value={g.slug} className="border-b">
