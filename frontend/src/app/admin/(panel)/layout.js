@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupLabel, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
+import { LogoMark } from "@/components/shop/logo";
 import { Spinner } from "@/components/ui/spinner";
 import { authClient } from "@/lib/api";
 
@@ -104,7 +105,7 @@ export default function PanelLayout({ children }) {
   return (
     <SidebarProvider>
       <Sidebar className="print:hidden">
-        <SidebarHeader className="px-4 pt-4 text-xl font-bold text-primary">Folhat BD</SidebarHeader>
+        <SidebarHeader className="flex-row items-center gap-2 px-4 pt-4 pb-2"><LogoMark className="size-7" /><span className="text-lg font-bold">Folhat BD</span><span className="ml-auto rounded-sm bg-secondary px-1.5 py-0.5 text-xs font-medium text-primary">Admin</span></SidebarHeader>
         <SidebarContent className="gap-0"><Nav role={role} /></SidebarContent>
         <SidebarFooter>
           <SidebarMenu>
@@ -114,9 +115,9 @@ export default function PanelLayout({ children }) {
         </SidebarFooter>
       </Sidebar>
       <SidebarInset className="min-w-0">
-        <header className="flex items-center gap-2 border-b px-4 py-2.5 print:hidden">
+        <header className="sticky top-0 z-20 flex items-center gap-2 border-b bg-background/95 px-4 py-2.5 backdrop-blur print:hidden">
           <SidebarTrigger aria-label="Menu" />
-          <h1 className="text-lg font-semibold">{link?.[1]}</h1>
+          <h1 className="text-lg font-bold tracking-tight">{link?.[1]}</h1>
         </header>
         <div className="flex-1 space-y-5 p-4 md:p-6">{children}</div>
       </SidebarInset>

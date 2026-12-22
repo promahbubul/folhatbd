@@ -17,10 +17,10 @@ export default async function Contact() {
   return (
     <InfoShell title="Contact us" description={metadata.description} current="/contact">
       {items.length > 0 && (
-        <dl className="mb-10 grid gap-5 sm:grid-cols-2">
+        <dl className="mb-10 grid gap-3 sm:grid-cols-2">
           {items.map(([Icon, label, value, href]) => (
-            <div key={label} className="flex gap-3">
-              <Icon className="mt-0.5 size-5 shrink-0 text-primary" />
+            <div key={label} className="flex gap-3 rounded-md border p-4">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-primary"><Icon className="size-5" /></span>
               <div><dt className="text-sm text-muted-foreground">{label}</dt><dd className="font-medium whitespace-pre-line">{href ? <a href={href} className="hover:underline">{value}</a> : value}</dd></div>
             </div>
           ))}

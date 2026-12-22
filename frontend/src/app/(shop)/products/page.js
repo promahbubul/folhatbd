@@ -40,14 +40,14 @@ export default async function Products({ searchParams }) {
 
   const chip = (slug, label) => {
     const active = params.category === slug;
-    return <Link key={label} href={link({ category: slug, q: undefined })} aria-current={active ? "page" : undefined} className={cn("shrink-0 rounded border px-3 py-1.5 whitespace-nowrap hover:border-primary", active && "border-primary bg-primary text-primary-foreground")}>{label}</Link>;
+    return <Link key={label} href={link({ category: slug, q: undefined })} aria-current={active ? "page" : undefined} className={cn("shrink-0 rounded-full border px-4 py-1.5 whitespace-nowrap transition-colors hover:border-primary hover:text-primary", active && "border-primary bg-primary text-primary-foreground hover:text-primary-foreground")}>{label}</Link>;
   };
 
   return (
     <div className="space-y-5">
       <Breadcrumb items={[["All fruits", category || params.q || params.inSeason ? "/products" : undefined], ...(parent ? [[parent.name, `/products?category=${parent.slug}`]] : []), ...(category || params.q || params.inSeason ? [[heading]] : [])]} />
       <div className="flex flex-wrap items-baseline gap-x-3">
-        <h1 className="text-2xl font-bold">{heading}</h1>
+        <h1 className="text-3xl font-bold tracking-tight">{heading}</h1>
         <p className="text-muted-foreground">{products.length} {products.length === 1 ? "fruit" : "fruits"}</p>
       </div>
       <nav aria-label="Categories" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">

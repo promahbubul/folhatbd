@@ -122,7 +122,7 @@ export function OrderPayment({ code }) {
   if (!hydrated || (phone && order.isPending)) return <Skeleton className="h-24 w-full" />;
   if (!o) return <Link href={`/track?code=${code}`} className={buttonVariants({ variant: "outline", size: "lg", className: "h-11 w-full" })}>See how to pay</Link>;
   return (
-    <section className="rounded border bg-card p-5 text-left" aria-live="polite">
+    <section className="rounded-md border bg-card p-5 text-left" aria-live="polite">
       <h2 className="mb-3 text-lg font-semibold">{o.paymentMethod === "COD" ? "Payment" : `Pay by ${PAYMENT[o.paymentMethod]}`}</h2>
       <PaymentBox order={o} onDone={() => order.refetch()} />
     </section>

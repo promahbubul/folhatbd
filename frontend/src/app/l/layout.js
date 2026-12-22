@@ -1,4 +1,6 @@
+import { Phone } from "lucide-react";
 import Link from "next/link";
+import { buttonVariants } from "@/components/ui/button";
 import { WhatsAppButton } from "@/components/shop/footer";
 import { Logo } from "@/components/shop/logo";
 import { MetaPixel } from "@/components/shop/meta-pixel";
@@ -9,10 +11,10 @@ export default async function LandingLayout({ children }) {
   const [settings, pages] = await Promise.all([get("/settings"), get("/pages")]);
   return (
     <>
-      <header className="border-b">
+      <header className="sticky top-0 z-40 border-b bg-background">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
           <Link href="/" className="text-primary"><Logo name={settings.shopName} /></Link>
-          {settings.phone && <a href={`tel:${settings.phone}`} className="font-medium hover:underline">Call {settings.phone}</a>}
+          {settings.phone && <a href={`tel:${settings.phone}`} className={buttonVariants({ variant: "outline", className: "h-10" })}><Phone /> {settings.phone}</a>}
         </div>
       </header>
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 md:py-10">{children}</main>

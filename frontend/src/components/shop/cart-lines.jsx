@@ -13,7 +13,7 @@ export function CartLines({ lines }) {
     <ul className="divide-y">
       {lines.map((l) => (
         <li key={l.variantId} className="flex gap-3 py-3">
-          <FruitImage src={l.image} alt="" className="size-16 shrink-0 rounded" />
+          <FruitImage src={l.image} alt="" className="size-16 shrink-0 rounded-md" />
           <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex justify-between gap-2">
               <div>

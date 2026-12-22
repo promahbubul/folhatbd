@@ -26,7 +26,11 @@ export function CartSheet({ settings }) {
           </SheetHeader>
           <div className="flex-1 overflow-y-auto px-4">
             {count ? <CartLines lines={lines} /> : (
-              <Link href="/products" onClick={close} className={buttonVariants({ size: "lg", variant: "secondary", className: "h-11 w-full" })}>Browse fruits</Link>
+              <div className="flex flex-col items-center gap-3 py-16 text-center">
+                <span className="flex size-14 items-center justify-center rounded-full bg-secondary text-primary"><ShoppingBasket className="size-7" /></span>
+                <p className="text-muted-foreground">Nothing here yet.</p>
+                <Link href="/products" onClick={close} className={buttonVariants({ size: "lg", className: "h-11 px-6" })}>Browse fruits</Link>
+              </div>
             )}
           </div>
           {count > 0 && (

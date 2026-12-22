@@ -6,13 +6,15 @@ import { Loadable, useAdmin } from "@/components/admin/shared";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { num, qty, shortDate, taka } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
-function Stat({ label, value, note, href }) {
+// alert: কাজ বাকি থাকলে লাল দাগে আলাদা করে দেখায়
+function Stat({ label, value, note, href, alert }) {
   const card = (
-    <Card className={href && "h-full hover:border-primary"}>
+    <Card className={cn(href && "h-full transition-colors hover:border-primary", alert && "border-l-4 border-l-primary")}>
       <CardHeader>
         <CardDescription>{label}</CardDescription>
-        <CardTitle className="text-3xl font-bold">{value}</CardTitle>
+        <CardTitle className={cn("text-3xl font-bold tabular-nums", alert && "text-primary")}>{value}</CardTitle>
         {note && <CardDescription>{note}</CardDescription>}
       </CardHeader>
     </Card>
@@ -40,12 +42,12 @@ export default function Dashboard() {
       {(s) => (
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Stat label="New orders" value={num(s.newOrders)} note="Waiting to be confirmed" href="/admin/orders" />
-            <Stat label="Payments to check" value={num(s.paymentsToCheck)} note="Transaction ID given" href="/admin/orders?status=PAYMENT" />
-            <Stat label="New custom orders" value={num(s.newCustomOrders)} note="Waiting for a price" href="/admin/custom-orders" />
-            <Stat label="Unread messages" value={num(s.unreadMessages)} note="From the contact page" href="/admin/messages" />
-            <Stat label="Unfinished orders" value={num(s.openLeads)} note="Not called yet" href="/admin/leads" />
-            <Stat label="New reviews" value={num(s.newReviews)} note="Waiting for your check" href="/admin/reviews" />
+            <Stat label="New orders" value={num(s.newOrders)} alert={s.newOrders > 0} note="Waiting to be confirmed" href="/admin/orders" />
+            <Stat label="Payments to check" value={num(s.paymentsToCheck)} alert={s.paymentsToCheck > 0} note="Transaction ID given" href="/admin/orders?status=PAYMENT" />
+            <Stat label="New custom orders" value={num(s.newCustomOrders)} alert={s.newCustomOrders > 0} note="Waiting for a price" href="/admin/custom-orders" />
+            <Stat label="Unread messages" value={num(s.unreadMessages)} alert={s.unreadMessages > 0} note="From the contact page" href="/admin/messages" />
+            <Stat label="Unfinished orders" value={num(s.openLeads)} alert={s.openLeads > 0} note="Not called yet" href="/admin/leads" />
+            <Stat label="New reviews" value={num(s.newReviews)} alert={s.newReviews > 0} note="Waiting for your check" href="/admin/reviews" />
             <Stat label="Orders today" value={num(s.ordersToday)} note="Without cancelled orders" />
             {s.month && <Stat label="Sales, 30 days" value={taka(s.month.sales)} note={`${taka(s.today.sales)} delivered today`} />}
             {s.month && <Stat label="Profit on fruit, 30 days" value={taka(s.month.profit)} note="Before wastage and expenses" href="/admin/report" />}

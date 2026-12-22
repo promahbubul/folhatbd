@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FieldGroup } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
+import { LogoMark } from "@/components/shop/logo";
 import { authClient } from "@/lib/api";
 
 export default function Login() {
@@ -23,9 +24,9 @@ export default function Login() {
     onSuccess: () => window.location.assign("/admin"),
   });
   return (
-    <main className="flex flex-1 items-center justify-center p-4">
+    <main className="flex flex-1 items-center justify-center bg-muted/60 p-4">
       <Card className="w-full max-w-sm">
-        <CardHeader><CardTitle className="text-xl">Admin login</CardTitle></CardHeader>
+        <CardHeader className="items-center text-center"><LogoMark className="mx-auto size-11" /><CardTitle className="mt-2 text-xl">Folhat BD admin</CardTitle><p className="text-sm text-muted-foreground">Log in to manage orders and stock</p></CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit((v) => login.mutate(v))}>
             <FieldGroup>

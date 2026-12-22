@@ -21,6 +21,12 @@ import { cn } from "@/lib/utils";
 import { useRecentOrders } from "@/store/recent-orders";
 
 const ANY = "ANY";
+
+const Step = ({ n, children }) => (
+  <h2 className="flex items-center gap-3 border-b pb-3 text-lg font-bold">
+    <span className="flex size-7 items-center justify-center rounded-full bg-primary text-sm text-primary-foreground">{n}</span>{children}
+  </h2>
+);
 const LEAD_DELAY = 2000;
 
 // নম্বর ঠিকমতো লেখা হলে একটু থেমে কার্টসহ পাঠায়, যাতে অর্ডার শেষ না হলে কল করা যায়
@@ -88,10 +94,12 @@ export function OrderForm({ settings, areas, methods, lines, subtotal, hasProble
 
   return (
     <form onSubmit={handleSubmit((v) => !busy && order.mutate(v))} noValidate className={cn("grid items-start gap-8 lg:grid-cols-[1fr_24rem]", className)}>
-      <FieldGroup>
+      <FieldGroup className="gap-6">
+        <Step n={1}>Your details</Step>
         <TextField control={control} name="customerName" label="Your name" autoComplete="name" className="h-11" />
         <TextField control={control} name="phone" label="Mobile number" type="tel" inputMode="tel" autoComplete="tel" placeholder="01XXXXXXXXX" description="We will call this number to confirm. If you don't finish the order, we may call once to help." className="h-11" />
         <TextField control={control} name="address" label="Full address" multiline rows={3} autoComplete="street-address" placeholder="House, road, area, district" />
+        <Step n={2}>Delivery</Step>
         <Controller
           control={control}
           name="zone"
@@ -120,6 +128,7 @@ export function OrderForm({ settings, areas, methods, lines, subtotal, hasProble
           </div>
         )}
         <TextField control={control} name="note" label="Order note (optional)" multiline rows={2} />
+        {payments.length > 1 && <Step n={3}>Payment</Step>}
         {payments.length > 1 && (
           <Controller
             control={control}
@@ -140,7 +149,7 @@ export function OrderForm({ settings, areas, methods, lines, subtotal, hasProble
           />
         )}
       </FieldGroup>
-      <aside className="space-y-3 rounded border p-5 lg:sticky lg:top-36">
+      <aside className="space-y-3 rounded-md border bg-muted/50 p-5 lg:sticky lg:top-36">
         <h2 className="text-lg font-semibold">Your order</h2>
         {summary}
         <CouponBox coupon={coupon} short={price.toCoupon} phone={phoneSchema.safeParse(phone).data} onChange={setCoupon} />

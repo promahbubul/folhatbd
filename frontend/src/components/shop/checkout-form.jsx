@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { CartLines } from "@/components/shop/cart-lines";
 import { OrderForm } from "@/components/shop/order-form";
+import { ShoppingBasket } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { track } from "@/lib/tracking";
 import { useCart, useCartLines } from "@/store/cart";
@@ -23,10 +25,14 @@ export function CheckoutForm({ settings, areas, methods }) {
   if (!hydrated || placed) return <Skeleton className="h-96 w-full" />;
   if (!count)
     return (
-      <div className="space-y-4">
-        <p className="text-muted-foreground">Your cart is empty. Add some fruit first.</p>
-        <Link href="/products" className={buttonVariants({ size: "lg", className: "h-11 px-5" })}>Browse fruits</Link>
-      </div>
+      <Empty className="border">
+        <EmptyHeader>
+          <EmptyMedia variant="icon"><ShoppingBasket /></EmptyMedia>
+          <EmptyTitle>Your cart is empty</EmptyTitle>
+          <EmptyDescription>Add some fruit first, then come back here.</EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent><Link href="/products" className={buttonVariants({ size: "lg", className: "h-11 px-6" })}>Browse fruits</Link></EmptyContent>
+      </Empty>
     );
   return (
     <OrderForm

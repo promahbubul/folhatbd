@@ -18,7 +18,7 @@ export async function InfoShell({ title, description, current, children }) {
         </ul>
       </nav>
       <div className="max-w-2xl">
-        <h1 className="text-2xl font-bold sm:text-3xl">{title}</h1>
+        <h1 className="text-3xl font-bold tracking-tight text-balance">{title}</h1>
         {description && <p className="mt-2 text-lg text-muted-foreground">{description}</p>}
         <div className="mt-6">{children}</div>
       </div>

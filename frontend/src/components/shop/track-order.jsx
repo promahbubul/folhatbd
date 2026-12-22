@@ -122,12 +122,12 @@ export function TrackOrder({ code }) {
         <FieldGroup>
           <TextField control={control} name="code" label="Order code" placeholder="FHXXXXXXX" autoCapitalize="characters" className="h-11 uppercase placeholder:normal-case" />
           <TextField control={control} name="phone" label="Mobile number used for the order" type="tel" inputMode="tel" placeholder="01XXXXXXXXX" className="h-11" />
-          <Button type="submit" size="lg" className="h-12 text-base" disabled={find.isPending}>{find.isPending && <Spinner />} Find order</Button>
+          <Button type="submit" size="lg" className="h-12 text-base sm:w-48" disabled={find.isPending}>{find.isPending && <Spinner />} Find order</Button>
         </FieldGroup>
       </form>
       {find.isError && <p role="alert" className="text-destructive">{find.error.message}</p>}
       {o && (
-        <section className="space-y-5 rounded border bg-card p-5" aria-live="polite">
+        <section className="space-y-5 rounded-md border bg-card p-5 sm:p-6" aria-live="polite">
           <div>
             <h2 className="text-xl font-bold">{o.code}</h2>
             <p className="text-sm text-muted-foreground">{dateTime(o.createdAt)}</p>
